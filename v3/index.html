@@ -1578,4 +1578,27 @@
   if(window.fillWallets) window.fillWallets();
 })();
 
+</script><script>
+/* ===== إضافات ١٦: سداد الدين باختيار محفظة أو «من غير محفظة» ===== */
+(function(){
+  window.repay=function(kind,person){
+    var bal=getDebt(kind,person);
+    if(!bal) return;
+    var amount=prompt('الرصيد المتبقي: '+fmt(bal)+'\nاكتب مبلغ السداد (يمكن السداد جزئياً):',bal);
+    if(amount===null) return;
+    amount=Number(amount);
+    if(!isFinite(amount)||amount<=0||amount>bal) return alert('المبلغ غير صحيح أو أكبر من الرصيد');
+    var opts=[['none','من غير محفظة'],['cash',WALLET_NAMES.cash],['vodafone',WALLET_NAMES.vodafone],['instapay',WALLET_NAMES.instapay],['bank',WALLET_NAMES.bank]];
+    var txt='اختر رقم المحفظة:\n'+opts.map(function(o,i){return (i+1)+'- '+o[1];}).join('\n');
+    var pick=prompt(txt,'1');
+    if(pick===null) return;
+    var sel=opts[Number(pick)-1];
+    if(!sel) return alert('اختيار المحفظة غير صحيح');
+    var type=kind==='owe'?'debt_pay':'debt_collect';
+    addMove({type:type,kind:kind,person:person,amount:amount,wallet:sel[0],date:today(),
+      note:'سداد '+(kind==='owe'?'دين مستحق عليّ':'دين مستحق لي')+(sel[0]==='none'?' — من غير محفظة':'')});
+    alert('تم تسجيل السداد'+(sel[0]==='none'?' — من غير محفظة، أرصدة المحافظ زي ما هي':' من محفظة '+sel[1]));
+  };
+})();
+
 </script></body></html>
