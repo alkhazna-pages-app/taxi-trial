@@ -1,6 +1,6 @@
 /* taxi-trial service worker — own cache name and scope; never touches khazna2.
    v5: network-first for the page and the manifest, so a new build always shows up. */
-var CACHE = 'taxi-trial-v5';
+var CACHE = 'taxi-v3-3';
 var ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -14,7 +14,7 @@ self.addEventListener('install', function (e) {
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
     return Promise.all(keys.filter(function (k) {
-      return k.indexOf('taxi-trial-') === 0 && k !== CACHE;
+      return (k.indexOf('taxi-v3-') === 0) && k !== CACHE;
     }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
@@ -24,7 +24,7 @@ self.addEventListener('fetch', function (e) {
   var url = new URL(e.request.url);
   if (url.origin !== location.origin) return;
 
-  var fresh = e.request.mode === 'navigate' || url.pathname.indexOf('/taxi-trial/manifest.webmanifest') === 0;
+  var fresh = e.request.mode === 'navigate' || /manifest\.webmanifest$/.test(url.pathname);
   if (fresh) {
     e.respondWith(
       fetch(e.request, { cache: 'no-store' }).then(function (res) {
