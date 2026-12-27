@@ -1547,4 +1547,35 @@
   window.__ensureDB();
 })();
 
+</script><script>
+/* ===== إضافات ١٥: «من غير محفظة» في كل اختيارات المحافظ ===== */
+(function(){
+  /* label للعرض فقط — مستثنى من قوايم المحافظ ومن إجمالي الأرصدة */
+  try{ Object.defineProperty(WALLET_NAMES,'none',{value:'من غير محفظة',enumerable:false,writable:true,configurable:true}); }catch(e){}
+
+  var prevFill=window.fillWallets;
+  if(prevFill) window.fillWallets=function(){
+    prevFill();
+    document.querySelectorAll('.walletSelect').forEach(function(s){
+      var old=s.value;
+      if(s.querySelector('option[value="none"]')) return;
+      var opt=document.createElement('option');
+      opt.value='none'; opt.textContent='من غير محفظة';
+      s.insertBefore(opt,s.firstChild);
+      if(old && old!=='none') s.value=old;
+      else if(s.options.length>1) s.value=s.options[1].value;   /* الافتراضي أول محفظة حقيقية */
+    });
+  };
+
+  /* لو اتحفظت حركة من غير محفظة، السطر يقولها بالنص */
+  var prevList=window.listMove;
+  if(prevList) window.listMove=function(m){
+    var html=prevList(m);
+    if(m&&m.wallet==='none') html=html.replace(/·\s*من غير محفظة/g,'· من غير محفظة');
+    return html;
+  };
+
+  if(window.fillWallets) window.fillWallets();
+})();
+
 </script></body></html>
