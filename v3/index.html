@@ -1511,4 +1511,34 @@
   window.renderDebts();
 })();
 
+</script><script>
+/* ===== إضافات ١٤: تحصين البيانات بعد «مسح البيانات بالكامل» ===== */
+(function(){
+  var DEFAULTS={
+    moves:[], plans:[], maintenance:[], nbq:[],
+    komItems:['قهوة','كروت شحن','شحن باقة'],
+    taxiItems:['بنزين','مصروف الوردية','صيانة','سير الكاتينة','قطع غيار','كهربائي','ميكانيكي','غيار زيت','الضرائب','المرور'],
+    dayItems:['مصروف','أخرى']
+  };
+  window.__ensureDB=function(){
+    if(!db||typeof db!=='object') return;
+    Object.keys(DEFAULTS).forEach(function(k){
+      if(!Array.isArray(db[k])) db[k]=JSON.parse(JSON.stringify(DEFAULTS[k]));
+    });
+    if(!db.khatta||typeof db.khatta!=='object') db.khatta={budgets:{},goal:{name:'',target:0,saved:0}};
+    if(!db.khatta.budgets) db.khatta.budgets={};
+    if(!db.khatta.goal) db.khatta.goal={name:'',target:0,saved:0};
+    if(!db.oilInterval) db.oilInterval=5000;
+  };
+  var prevRender=window.render;
+  window.render=function(){ try{ window.__ensureDB(); }catch(e){} return prevRender(); };
+  var prevReset=window.resetData;
+  if(prevReset) window.resetData=function(){
+    var r=prevReset.apply(this,arguments);
+    try{ window.__ensureDB(); save(); }catch(e){}
+    return r;
+  };
+  window.__ensureDB();
+})();
+
 </script></body></html>
