@@ -1215,6 +1215,8 @@
   var f=document.getElementById('expenseForm');
   var sel=f?(f.querySelector('#expenseCharge')||f.querySelector('[name=charge]')):null;
   if(f&&sel){
+    var bothOpt=document.createElement('option'); bothOpt.value='both'; bothOpt.textContent='مصروف تاكسي — مقسّم بين الوردتين';
+    sel.appendChild(bothOpt);
     sel.style.display='none';
 
     var box=document.createElement('div'); box.id='chargeBox'; box.style.marginTop='2px';
@@ -1306,7 +1308,7 @@
       f.reset(); f.elements.date.value=today();
       chkD.checked=false; chkN.checked=false; chkK.checked=true; dEl.value=''; nEl.value=''; sync();
       alert(m==='both'?('اتسجل المصروف مقسّم — نهار '+fmt(day)+' + ليل '+fmt(night)):'تم تسجيل المصروف');
-    });
+    },true);
   }
 
   /* الورديات تحسب نصيبها من المصروف المقسّم */
