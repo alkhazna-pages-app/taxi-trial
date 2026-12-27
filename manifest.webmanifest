@@ -1,0 +1,19 @@
+{
+  "id": "/taxi-trial/",
+  "name": "حسابات التاكسي — تجربة",
+  "short_name": "التاكسي",
+  "description": "حسابات إيراد ومصروف التاكسي — نسخة تجريبية منفصلة عن الخزنة",
+  "start_url": "/taxi-trial/index.html",
+  "scope": "/taxi-trial/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "dir": "rtl",
+  "lang": "ar",
+  "background_color": "#f3f6f8",
+  "theme_color": "#102c3c",
+  "icons": [
+    { "src": "/taxi-trial/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/taxi-trial/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/taxi-trial/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
