@@ -1508,8 +1508,13 @@
     if(!d.wallet) return alert('اختار المحفظة');
     addMove({type:'debt_new',kind:d.kind,person:person,amount:amount,wallet:d.wallet,date:d.date,note:d.note||''});
     f.reset(); f.elements.date.value=today();
-    alert((d.kind==='owe'?'اتسجل استلاف '+fmt(amount)+' — دخلت محفظة '+WALLET_NAMES[d.wallet]:
-           'اتسجل قرض '+fmt(amount)+' — خرجت من محفظة '+WALLET_NAMES[d.wallet])+'\nمش محسوب إيراد ولا مصروف.');
+    if(d.wallet==='none'){
+      alert((d.kind==='owe'?'اتسجل استلاف '+fmt(amount)+' — دين عليك، من غير حركة في أي محفظة':
+             'اتسجل قرض '+fmt(amount)+' — مستحق ليك، من غير حركة في أي محفظة')+'\nمش محسوب إيراد ولا مصروف.');
+    } else {
+      alert((d.kind==='owe'?'اتسجل استلاف '+fmt(amount)+' — دخلت محفظة '+WALLET_NAMES[d.wallet]:
+             'اتسجل قرض '+fmt(amount)+' — خرجت من محفظة '+WALLET_NAMES[d.wallet])+'\nمش محسوب إيراد ولا مصروف.');
+    }
   },true);
 
   var prevRender=window.render;
