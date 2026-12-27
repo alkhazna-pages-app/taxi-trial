@@ -5,7 +5,7 @@
   var ITEMS={
     kom:['كروت شحن','شحن باقة'],
     taxi:['المرور','مصروف الوردية','صيانة','غيار زيت','سير الكاتينة'],
-    gen:['مصروف','أخرى','جمعية أسماء'],
+    gen:['مصروف','أخرى','جمعية'],
     nb:['رحلة بحر','سفاري','ميتنج','جولة بلد','رحلة خيل','بارشوت']
   };
   if(!db.nbq) db.nbq=[];
@@ -97,20 +97,20 @@
       '<label>التاريخ</label><input name="date" type="date" required>'+
       '<button class="primary full">تسجيل السداد</button></form>'+
       '<div class="muted" style="margin-top:8px">السداد بيتسجل من المحفظة اللي تختارها، ومش بيتحسب مصروف تاكسي على أي وردية.</div></div>'+
-      '<div class="card"><div class="sectiontitle"><h3>جمعية أسماء — الخطوط الأسبوعية</h3><button class="small" onclick="go(\'plans\');window.print()">طباعة / PDF</button></div>'+
+      '<div class="card"><div class="sectiontitle"><h3>جمعية — الخطوط الأسبوعية</h3><button class="small" onclick="go(\'plans\');window.print()">طباعة / PDF</button></div>'+
       '<div id="gamiaList"></div></div>';
     plansPage.appendChild(extra);
 
     var planForm=document.getElementById('planForm');
     if(planForm){
-      var q=document.createElement('button'); q.type='button'; q.className='secondary full'; q.textContent='جمعية أسماء — ٨٥٠ كل يوم تنين';
+      var q=document.createElement('button'); q.type='button'; q.className='secondary full'; q.textContent='جمعية — خطة أسبوعية';
       planForm.insertBefore(q, planForm.querySelector('button.primary'));
       q.addEventListener('click',function(){
-        planForm.elements.name.value='جمعية أسماء';
+        planForm.elements.name.value='جمعية';
         planForm.elements.type.value='جمعية';
-        planForm.elements.total.value='44200';
-        planForm.elements.months.value='52';
-        planForm.elements.monthly.value='850';
+        planForm.elements.total.value='';
+        planForm.elements.months.value='';
+        planForm.elements.monthly.value='';
         planForm.elements.due.value='1';
         if(!planForm.elements.date.value) planForm.elements.date.value=today();
       });
@@ -147,7 +147,7 @@
     var gl=document.getElementById('gamiaList');
     if(gl){
       var gam=db.plans.filter(function(p){return p.type==='جمعية';});
-      if(!gam.length){ gl.innerHTML='<div class="empty">مفيش جمعية مسجلة — اضغط «جمعية أسماء» فوق.</div>'; }
+      if(!gam.length){ gl.innerHTML='<div class="empty">مفيش جمعية مسجلة — اضغط «جمعية» فوق.</div>'; }
       else{
         gl.innerHTML=gam.map(function(p){
           var weekly=num(p.monthly)||0, total=num(p.total)||0;
@@ -198,7 +198,7 @@
   var ITEMS={
     kom:['كروت شحن','شحن باقة'],
     taxi:['المرور','مصروف الوردية','صيانة','غيار زيت','سير الكاتينة'],
-    gen:['مصروف','أخرى','جمعية أسماء']
+    gen:['مصروف','أخرى','جمعية']
   };
   if(!db.khatta) db.khatta={budgets:{},goal:{name:'',target:0,saved:0}};
   var main=document.querySelector('main');
@@ -502,7 +502,7 @@
 /* ===== إضافات ٤: بنود كمسيون علاء + تقسيم المبلغ ===== */
 (function(){
   if(!db.komItems) db.komItems=['قهوة','كروت شحن','شحن باقة'];
-  var BASE=['المرور','مصروف الوردية','صيانة','غيار زيت','سير الكاتينة','مصروف','أخرى','جمعية أسماء'];
+  var BASE=['المرور','مصروف الوردية','صيانة','غيار زيت','سير الكاتينة','مصروف','أخرى','جمعية'];
   function refreshDL(){
     var dl=document.getElementById('itemsList'); if(!dl) return;
     dl.innerHTML=db.komItems.concat(BASE).map(function(x){return '<option value="'+esc(x)+'">';}).join('');
@@ -656,7 +656,7 @@
 /* ===== إضافات ٥: بنود مصاريف التاكسي + الشراء بالأجل ===== */
 (function(){
   if(!db.taxiItems) db.taxiItems=['بنزين','مصروف الوردية','صيانة','سير الكاتينة','قطع غيار','كهربائي','ميكانيكي','غيار زيت','الضرائب','المرور'];
-  var GEN=['مصروف','أخرى','جمعية أسماء'];
+  var GEN=['مصروف','أخرى','جمعية'];
   function refreshDL(){
     var dl=document.getElementById('itemsList'); if(!dl) return;
     var all=(db.komItems||[]).concat(db.taxiItems||[],GEN);
@@ -692,7 +692,7 @@
     var btn=expForm.querySelector('button.primary');
     expForm.insertBefore(box,btn);
     var who=document.createElement('div'); who.className='hidden'; who.id='creditWhoWrap';
-    who.innerHTML='<label>المورد / اللي عليه الحساب</label><input id="creditWho" value="رومانى">';
+    who.innerHTML='<label>المورد / اللي عليه الحساب</label><input id="creditWho" value="" placeholder="اسم المورد">';
     expForm.insertBefore(who,btn);
     document.getElementById('creditChk').addEventListener('change',function(e){
       window.__creditMode=e.target.checked;
@@ -702,7 +702,7 @@
     window.addMove=function(m){
       if(window.__creditMode && m.type==='expense'){
         window.__creditMode=false;
-        var sup=(document.getElementById('creditWho')||{}).value||'رومانى';
+        var sup=(document.getElementById('creditWho')||{}).value||'مورد';
         var chk=document.getElementById('creditChk'); if(chk) chk.checked=false;
         who.classList.add('hidden');
         return prevAdd({type:'debt_new',kind:'owe',person:sup,amount:m.amount,date:m.date,wallet:'',
@@ -904,29 +904,29 @@
 })();
 
 </script><script>
-/* ===== إضافات ١٠: الأقساط (إجمالي ÷ شهور) + جمعية أسماء من ١٤/١٢ ===== */
+/* ===== إضافات ١٠: الأقساط (إجمالي ÷ شهور) + جمعية من ١٤/١٢ ===== */
 (function(){
   var plansPage=document.getElementById('plans');
   if(!plansPage) return;
 
-  /* 1) زرار جمعية أسماء يبدأ من ١٤/١٢ */
+  /* 1) زرار جمعية يبدأ من ١٤/١٢ */
   var preset=null;
   Array.prototype.forEach.call(plansPage.querySelectorAll('button'),function(b){
-    if(b.textContent.indexOf('جمعية أسماء')>=0 && b.type!=='submit') preset=b;
+    if(b.textContent.indexOf('جمعية')>=0 && b.type!=='submit') preset=b;
   });
   if(preset){
     var clone=preset.cloneNode(true);
-    clone.textContent='جمعية أسماء — ٨٥٠ كل يوم تنين (من ١٤/١٢)';
+    clone.textContent='جمعية — خطة أسبوعية';
     preset.replaceWith(clone);
     clone.addEventListener('click',function(){
       var pf=document.getElementById('planForm');
-      pf.elements.name.value='جمعية أسماء';
+      pf.elements.name.value='جمعية';
       pf.elements.type.value='جمعية';
-      pf.elements.total.value='44200';
-      pf.elements.months.value='52';
-      pf.elements.monthly.value='850';
+      pf.elements.total.value='';
+      pf.elements.months.value='';
+      pf.elements.monthly.value='';
       pf.elements.due.value='1';
-      pf.elements.date.value='2026-12-14';
+      pf.elements.date.value='';
     });
   }
 
@@ -975,8 +975,8 @@
         }
       }
       var oldRow='';
-      if(p.name && p.name.indexOf('جمعية أسماء')>=0){
-        oldRow='<tr><td>07/12/2026</td><td>'+fmt(650)+'</td><td><span class="positive">دفعة قديمة</span></td></tr>';
+      if(p.name && p.name.indexOf('جمعية')>=0){
+        oldRow='';
       }
       var rows=r.lines.map(function(l){
         return '<tr><td>'+dateAr(l.date)+'</td><td>'+fmt(l.amount)+'</td><td>'+(l.paid?'<span class="positive">مدفوع</span>':'<span class="negative">متبقي</span>')+'</td></tr>';
