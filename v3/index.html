@@ -1454,6 +1454,10 @@
     return bal;
   };
 
+  /* القرض والسداد مش إيراد ولا مصروف */
+  window.moneyIn=function(){return db.moves.reduce(function(s,m){return s+(['income','commission'].includes(m.type)?num(m.amount):0);},0);};
+  window.moneyOut=function(){return db.moves.reduce(function(s,m){return s+(['expense','maintenance'].includes(m.type)?num(m.amount):0);},0);};
+
   /* ٢) سطر الدين: الإجمالي والمدفوع والباقي */
   function debtRows(){
     var acc={};
