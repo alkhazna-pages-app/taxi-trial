@@ -1250,7 +1250,7 @@
     function hint(){
       var total=num(f.elements.amount.value), d=num(dEl.value), n=num(nEl.value), diff=Math.round((total-d-n)*100)/100;
       var m=mode();
-      if(m===''){ hintEl.innerHTML='اختار المصروف يتحسب على إيه: وردية نهار، وردية ليل، الوردتين، أو من كمسيون علاء.'; return; }
+      if(m===''){ hintEl.innerHTML=''; return; }
       if(m==='kom'){ hintEl.innerHTML='<b>كمسيون علاء</b> مستقل: مش على وردية ومش عليه عجز.'; return; }
       if(m==='day'){ hintEl.innerHTML='كله على <b>وردية نهار</b>: '+fmt(total); return; }
       if(m==='night'){ hintEl.innerHTML='كله على <b>وردية ليل</b>: '+fmt(total); return; }
