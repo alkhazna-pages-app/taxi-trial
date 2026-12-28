@@ -2322,7 +2322,7 @@
 <script>
 /* ===== إضافات ٣٥: بصمة النسخة في الهيدر + زرار تحديث + تحديث ذاتي عند الفتح ===== */
 (function(){
-  var BUILD='v3.36', CACHENAME='taxi-v3-36';
+  var BUILD='v3.37', CACHENAME='taxi-v3-37';
   window.TAXI_BUILD=BUILD; window.TAXI_CACHE=CACHENAME;
 
   var st=document.createElement('style');
@@ -2387,19 +2387,22 @@
     if(b){ b.className='verbtn new'; b.textContent='🔄 نسخة جديدة — دوس تحديث'; }
   }
 
-  var checked=false;
+  var tries=0, settled=false;
+  function bust(){ var u=new URL(location.href); u.searchParams.set('v',String(Date.now())); return u.toString(); }
   function checkOnce(){
-    if(checked||busy) return; checked=true;
+    if(settled||busy) return;
+    tries++;
     try{
       fetch('sw.js?probe='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
         var m=t.match(/CACHE\s*=\s*'([^']+)'/);
-        if(!m||!m[1]||m[1]===CACHENAME) return;
-        if(sessionStorage.getItem('taxi_auto_'+m[1])==='1'){ markNew(); return; }
+        if(!m||!m[1]||m[1]===CACHENAME){ settled=true; return; }
+        if(!safeToReload()){ markNew(); return; }
+        if(sessionStorage.getItem('taxi_auto_'+m[1])==='1'){ markNew(); settled=true; return; }
         sessionStorage.setItem('taxi_auto_'+m[1],'1');
-        if(safeToReload()){ var u=new URL(location.href); u.searchParams.set('v',String(Date.now())); location.replace(u.toString()); }
-        else markNew();
+        location.replace(bust());
       }).catch(function(){});
     }catch(e){}
+    if(tries<6) setTimeout(checkOnce,7000);
   }
 
   if('serviceWorker' in navigator){
