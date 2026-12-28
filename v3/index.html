@@ -2114,7 +2114,7 @@
     var a=sorted(db.moves);
     if(kind==='income') return a.filter(function(m){return m.type==='income';});
     if(kind==='taxi') return a.filter(isTaxiExp);
-    if(kind==='kom') return a.filter(function(m){return m.type==='commission'||(m.type==='expense'&&!m.taxi);});
+    if(kind==='kom') return a.filter(function(m){return m.type==='commission'||(m.type==='expense'&&!isTaxiExp(m));});
     if(kind==='day'||kind==='night') return a.filter(function(m){
       if(m.type==='income') return m.shift===kind||m.shift==='both';
       if(m.type==='expense'||m.type==='maintenance'){
