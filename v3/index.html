@@ -2210,15 +2210,31 @@
     var nb=document.getElementById('pickNew');
     if(nb) nb.addEventListener('click',function(){
       document.getElementById('smClose').click();
-      inp.removeAttribute('readonly'); inp.setAttribute('inputmode','text');
-      setTimeout(function(){ inp.focus(); },120);
+      setEditing(true);
+      setTimeout(function(){ inp.focus(); },150);
     });
   }
+  var editing=false, back=null;
+  function setEditing(v){
+    editing=v;
+    if(!inp) return;
+    if(v){ inp.removeAttribute('readonly'); inp.setAttribute('inputmode','text'); }
+    else { inp.setAttribute('readonly','readonly'); inp.setAttribute('inputmode','none'); }
+    if(back) back.style.display=v?'inline-block':'none';
+  }
   if(inp){
+    back=document.createElement('button');
+    back.type='button'; back.className='small'; back.id='itemBackToList';
+    back.textContent='‹ رجوع لقايمة البنود';
+    back.style.cssText='margin-top:6px;display:none';
+    inp.parentNode.insertBefore(back,inp.nextSibling);
+    back.addEventListener('click',function(e){ e.preventDefault(); setEditing(false); inp.blur(); openPicker(); });
     lock();
-    inp.addEventListener('click',function(e){ e.preventDefault(); inp.blur(); openPicker(); });
-    inp.addEventListener('focus',function(){ inp.blur(); openPicker(); });
-    inp.addEventListener('blur',function(){ setTimeout(lock,50); });
+    inp.addEventListener('click',function(e){ if(editing) return; e.preventDefault(); inp.blur(); openPicker(); });
+    inp.addEventListener('focus',function(){ if(editing) return; inp.blur(); openPicker(); });
+    inp.addEventListener('blur',function(){ if(editing) return; setTimeout(lock,50); });
+    var ef=document.getElementById('expenseForm');
+    if(ef) ef.addEventListener('reset',function(){ setTimeout(function(){ setEditing(false); },0); });
   }
   window.__openItemPicker=openPicker;
 
