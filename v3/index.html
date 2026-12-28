@@ -2322,7 +2322,7 @@
 <script>
 /* ===== إضافات ٣٥: بصمة النسخة في الهيدر + زرار تحديث + تحديث ذاتي عند الفتح ===== */
 (function(){
-  var BUILD='v3.37', CACHENAME='taxi-v3-37';
+  var BUILD='v3.38', CACHENAME='taxi-v3-38';
   window.TAXI_BUILD=BUILD; window.TAXI_CACHE=CACHENAME;
 
   var st=document.createElement('style');
@@ -2418,7 +2418,7 @@
       reloaded=true; sessionStorage.setItem('taxi_build_seen',CACHENAME);
       if(safeToReload()) location.reload(); else markNew();
     });
-    document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') checkOnce(); });
+    document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'){ settled=false; tries=0; checkOnce(); } });
   }
 
   paint();
