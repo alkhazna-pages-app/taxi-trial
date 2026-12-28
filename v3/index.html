@@ -2318,4 +2318,108 @@
   ['renderTaxiItems','renderKomItems','renderDayItems'].forEach(function(fn){ if(window[fn]) window[fn](); });
 })();
 
-</script></body></html>
+</script>
+<script>
+/* ===== إضافات ٣٥: بصمة النسخة في الهيدر + زرار تحديث + تحديث ذاتي عند الفتح ===== */
+(function(){
+  var BUILD='v3.35', CACHENAME='taxi-v3-35';
+  window.TAXI_BUILD=BUILD; window.TAXI_CACHE=CACHENAME;
+
+  var st=document.createElement('style');
+  st.textContent='header .head .version{display:flex;align-items:center;gap:6px}'+
+    '.verbtn{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:2px 9px;font-size:11px;line-height:1.7;font-family:inherit;cursor:pointer}'+
+    '.verbtn:active{background:rgba(255,255,255,.32)}'+
+    '.verbtn.new{background:#f6c343;color:#102c3c;border-color:#f6c343;font-weight:700}';
+  document.head.appendChild(st);
+
+  function paint(){
+    var v=document.querySelector('header .head .version');
+    if(v&&!v.getAttribute('data-stamped')){
+      v.setAttribute('data-stamped','1');
+      v.innerHTML='';
+      var s=document.createElement('span'); s.textContent='نسخة '+BUILD;
+      var b=document.createElement('button');
+      b.type='button'; b.className='verbtn'; b.textContent='🔄 تحديث';
+      b.setAttribute('title','تحديث التطبيق لأحدث نسخة بدون مسح بياناتك');
+      b.addEventListener('click',function(){ force(); });
+      v.appendChild(s); v.appendChild(b);
+    }
+    var ms=document.querySelectorAll('#settings .muted');
+    Array.prototype.forEach.call(ms,function(el){
+      if(el.innerHTML.indexOf('الإصدار 1.0.0')>-1) el.innerHTML=el.innerHTML.replace('الإصدار 1.0.0','نسخة '+BUILD);
+    });
+  }
+
+  var busy=false;
+  function force(){
+    if(busy) return; busy=true;
+    var v=document.querySelector('header .head .version');
+    if(v&&v.firstChild) v.firstChild.textContent='بيحدّث…';
+    var jobs=[];
+    try{ jobs.push(caches.keys().then(function(ks){
+      return Promise.all(ks.filter(function(k){return k.indexOf('taxi-')===0;}).map(function(k){return caches.delete(k);}));
+    }).catch(function(){})); }catch(e){}
+    try{
+      if('serviceWorker' in navigator){
+        jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){
+          return Promise.all(rs.map(function(r){ return r.update().catch(function(){}); }));
+        }).catch(function(){}));
+      }
+    }catch(e){}
+    Promise.all(jobs).catch(function(){}).then(function(){
+      try{ var u=new URL(location.href); u.searchParams.set('v',String(Date.now())); location.replace(u.toString()); }
+      catch(e){ location.reload(); }
+    });
+    setTimeout(function(){ try{ location.reload(); }catch(e){} },3000);
+  }
+  window.taxiForceUpdate=force;
+
+  function safeToReload(){
+    var a=document.activeElement;
+    if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return false;
+    var m=document.getElementById('statModal');
+    if(m&&getComputedStyle(m).display!=='none') return false;
+    return true;
+  }
+
+  function markNew(){
+    var b=document.querySelector('header .head .version .verbtn');
+    if(b){ b.className='verbtn new'; b.textContent='🔄 نسخة جديدة — دوس تحديث'; }
+  }
+
+  var checked=false;
+  function checkOnce(){
+    if(checked||busy) return; checked=true;
+    try{
+      fetch('sw.js?probe='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
+        var m=t.match(/CACHE\s*=\s*'([^']+)'/);
+        if(!m||!m[1]||m[1]===CACHENAME) return;
+        if(sessionStorage.getItem('taxi_auto_'+m[1])==='1'){ markNew(); return; }
+        sessionStorage.setItem('taxi_auto_'+m[1],'1');
+        if(safeToReload()){ var u=new URL(location.href); u.searchParams.set('v',String(Date.now())); location.replace(u.toString()); }
+        else markNew();
+      }).catch(function(){});
+    }catch(e){}
+  }
+
+  if('serviceWorker' in navigator){
+    try{
+      navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(function(reg){
+        try{ reg.update(); }catch(e){}
+      }).catch(function(){});
+    }catch(e){}
+    var reloaded=false;
+    navigator.serviceWorker.addEventListener('controllerchange',function(){
+      if(reloaded) return;
+      if(sessionStorage.getItem('taxi_build_seen')===CACHENAME) return;
+      reloaded=true; sessionStorage.setItem('taxi_build_seen',CACHENAME);
+      if(safeToReload()) location.reload(); else markNew();
+    });
+    document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') checkOnce(); });
+  }
+
+  paint();
+  checkOnce();
+})();
+</script>
+</body></html>
