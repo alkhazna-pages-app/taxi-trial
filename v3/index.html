@@ -2064,7 +2064,8 @@
   var led=document.getElementById('ledger');
   if(!led) return;
   var style=document.createElement('style');
-  style.textContent='.logbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}'+
+  style.textContent='#statModal .sheet{box-sizing:border-box}'+'#smBody{overflow-x:auto}'+'#statModal table{min-width:100%}'+'#statModal td,#statModal th{word-break:break-word}'+
+    '.logbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}'+
     '.logbtns button{flex:1 1 44%}'+
     '@media print{body.printing-log header,body.printing-log nav.tabs,body.printing-log main>section{display:none!important}'+
     'body.printing-log main>#statModal{display:block!important;position:static!important;background:none!important}'+
