@@ -1507,6 +1507,12 @@
     if(!person) return alert('اكتب اسم الشخص');
     if(!d.wallet) return alert('اختار المحفظة');
     addMove({type:'debt_new',kind:d.kind,person:person,amount:amount,wallet:d.wallet,date:d.date,note:d.note||''});
+    if(window.__justBlocked && Date.now()-window.__justBlocked<1500){
+      f.querySelector('[name=person]').value=person;
+      f.querySelector('[name=amount]').value=amount;
+      f.querySelector('[name=note]').value=d.note||'';
+      return;
+    }
     f.reset(); f.elements.date.value=today();
     if(d.wallet==='none'){
       alert((d.kind==='owe'?'اتسجل استلاف '+fmt(amount)+' — دين عليك، من غير حركة في أي محفظة':
@@ -1616,6 +1622,12 @@
   function sig(m){
     return [m.type,m.person||m.item||m.from||'',Math.round(num(m.amount)*100),m.date||'',m.wallet||m.to||''].join('|');
   }
+  var prevAlert=window.alert;
+  window.alert=function(msg){
+    var t=String(msg||'');
+    if(window.__justBlocked && Date.now()-window.__justBlocked<1500 && /اتسجل|تم تسجيل|اتحفظ|تم حفظ|اتضاف/.test(t)) return;
+    return prevAlert.call(window,msg);
+  };
   var prevAdd=window.addMove;
   if(prevAdd) window.addMove=function(m){
     var now=Date.now(), k=sig(m);
@@ -1624,6 +1636,7 @@
       var hit=recent.filter(function(x){return x.k===k;})[0];
       if(hit){
         var secs=Math.round((now-hit.t)/1000);
+        window.__justBlocked=Date.now();
         alert('الحركة دي متسجلة خلاص قبل '+secs+' ثانية — مش هتتسجل تاني.\nلو هي حركة تانية بنفس المبلغ استنى دقيقتين أو غيّر المبلغ شوية.');
         return;
       }
