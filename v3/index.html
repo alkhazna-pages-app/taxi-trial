@@ -2097,7 +2097,18 @@
     return (window.moveLabel?window.moveLabel(m):m.type);
   }
   function wal(m){ if(m.wallet) return WALLET_NAMES[m.wallet]||m.wallet; return '—'; }
-  function isTaxiExp(m){ return (m.type==='expense'||m.type==='maintenance')&&m.taxi; }
+  function normName(x){ return String(x||'').replace(/\s+/g,' ').trim().replace(/^ال/,''); }
+  function taxiNames(){ return (db.taxiItems||[]).map(normName); }
+  function isTaxiExp(m){
+    if(m.type!=='expense'&&m.type!=='maintenance') return false;
+    if(m.taxi) return true;
+    if(m.charge==='day'||m.charge==='night'||m.charge==='both') return true;
+    if(m.type==='expense'&&m.item){
+      if(taxiNames().indexOf(normName(m.item))>-1) return true;
+      if(/مرور|ضرائب|ترخيص|عداد|كارتة|كرتة/.test(m.item)) return true;
+    }
+    return false;
+  }
 
   function rowsFor(kind){
     var a=sorted(db.moves);
