@@ -2126,7 +2126,7 @@
       }
       return false;
     });
-    if(kind==='kom') return a.filter(function(m){return m.type==='commission'||(m.type==='expense'&&!isTaxiExp(m)&&!m.weekly);});
+    if(kind==='kom') return a.filter(function(m){return m.type==='commission'||(m.type==='expense'&&!isTaxiExp(m)&&(!m.weekly||m.charge==='kom'||m.source==='kom'));});
     if(kind==='day'||kind==='night') return a.filter(function(m){
       if(m.type==='income') return m.shift===kind||m.shift==='both';
       if(m.type==='expense'||m.type==='maintenance'){
@@ -2334,7 +2334,7 @@
 <script>
 /* ===== إضافات ٣٥: بصمة النسخة في الهيدر + زرار تحديث + تحديث ذاتي عند الفتح ===== */
 (function(){
-  var BUILD='v3.41', CACHENAME='taxi-v3-41';
+  var BUILD='v3.43', CACHENAME='taxi-v3-43';
   window.TAXI_BUILD=BUILD; window.TAXI_CACHE=CACHENAME;
 
   var st=document.createElement('style');
@@ -2442,10 +2442,33 @@
 (function(){
   if(!db.weekly) db.weekly=[];
   var WD=['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'];
+  var SRC={kom:'كمسيون علاء',day:'وردية نهار',night:'وردية ليل',none:'من غير محفظة'};
+  function srcOf(w){ return (w&&w.source)||'kom'; }
+  function srcOpts(sel){ return Object.keys(SRC).map(function(k){return '<option value="'+k+'"'+(k===sel?' selected':'')+'>'+SRC[k]+'</option>';}).join(''); }
   function isoDate(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
   function parseD(s){ var p=String(s||'').split('-'); return new Date(+p[0],(+p[1]||1)-1,+p[2]||1); }
   function addDays(s,n){ var d=parseD(s||today()); d.setDate(d.getDate()+n); return isoDate(d); }
   function byId(id){ return (db.weekly||[]).filter(function(w){return w.id===id;})[0]; }
+  function startOf(w){ return w.startDate||w.created||w.nextDate||today(); }
+  function amountAt(w,d){ return String(d)===String(startOf(w)) ? num(w.firstAmount||w.amount) : num(w.amount); }
+  function schedule(w){
+    var t=today(), out=[], d=startOf(w), guard=0;
+    while(String(d)<=String(t) && guard++<600){ out.push(d); d=addDays(d,7); }
+    out.push(d);
+    return out;
+  }
+  function paidSet(w){
+    var s={}; (db.moves||[]).forEach(function(m){ if(m.weekly===w.id) s[m.date]=m; }); return s;
+  }
+  function outstanding(w){
+    var paid=paidSet(w);
+    return schedule(w).filter(function(d){ return !paid[d]; });
+  }
+  function nextDue(w){
+    var out=outstanding(w);
+    if(out.length) return out[0];
+    var sch=schedule(w); return addDays(sch[sch.length-1],7);
+  }
 
   var style=document.createElement('style');
   style.textContent='.wkbadge{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700}'+
@@ -2458,13 +2481,14 @@
     var card=document.createElement('div');
     card.className='card no-print';
     card.innerHTML='<h3>الالتزامات الأسبوعية</h3>'+
-      '<div class="muted">كل التزام ليه مبلغ وميعاد كل أسبوع. دوس «دفعت» بعد ما تدفع، ودوس على الالتزام تشوف دفعاته.</div>'+
+      '<div class="muted">كل التزام ليه مبلغ وميعاد كل أسبوع. دوس «دفعت» بعد ما تدفع، ودوس على الالتزام تشوف كل الأسابيع.</div>'+
       '<div id="wkList"></div>'+
       '<form id="wkForm" style="margin-top:12px">'+
         '<label>الاسم</label><input name="name" required>'+
         '<div class="row"><div><label>المبلغ الأسبوعي</label><input name="amount" type="number" min=".01" step=".01" required></div>'+
         '<div><label>اليوم</label><select name="weekday">'+WD.map(function(n,i){return '<option value="'+i+'">'+n+'</option>';}).join('')+'</select></div></div>'+
         '<label>أول ميعاد مستحق</label><input name="nextDate" type="date" required>'+
+        '<label>التحميل على</label><select name="source">'+srcOpts('kom')+'</select>'+
         '<button class="primary full">حفظ الالتزام</button>'+
       '</form>';
     var anchor=null;
@@ -2480,11 +2504,19 @@
     if(!db.weekly.length){ el.innerHTML='<div class="empty">مفيش التزامات مسجلة</div>'; return; }
     var t=today();
     el.innerHTML=db.weekly.map(function(w){
-      var due=w.nextDate||t, isDue=String(due)<=String(t);
-      var n=(db.moves||[]).filter(function(m){return m.weekly===w.id;}).length;
+      var out=outstanding(w), past=out.filter(function(d){return String(d)<=String(t);});
+      var paid=paidSet(w), n=Object.keys(paid).length;
+      var dueTxt, badge;
+      if(past.length){
+        badge='<span class="wkbadge due">مستحق</span>';
+        dueTxt='مستحق: '+past.slice(0,3).map(dateAr).join(' · ')+(past.length>3?' +'+(past.length-3):'');
+      } else {
+        badge='<span class="wkbadge ok">جاي</span>';
+        dueTxt='الجاي: '+dateAr(out[0]||nextDue(w));
+      }
       return '<div class="item tapable" data-wk="'+w.id+'">'+
         '<div class="itemtop"><span class="itemname">'+esc(w.name)+'</span><span class="amount">'+fmt(w.amount)+'</span></div>'+
-        '<div class="muted">'+WD[w.weekday||0]+' · المستحق: '+dateAr(due)+' '+(isDue?'<span class="wkbadge due">مستحق</span>':'<span class="wkbadge ok">جاي</span>')+'<br>دفعات: '+n+'</div>'+
+        '<div class="muted">'+WD[w.weekday||0]+' · '+SRC[srcOf(w)]+' '+badge+'<br>'+dueTxt+'<br>دفعات: '+n+'</div>'+
         '<div class="actions"><button class="small" type="button" data-pay="'+w.id+'">دفعت</button><button class="small danger" type="button" data-del="'+w.id+'">حذف</button></div>'+
       '</div>';
     }).join('');
@@ -2503,38 +2535,53 @@
       Object.keys(WALLET_NAMES).map(function(k){return '<button class="secondary" type="button" data-wal="'+k+'" style="flex:1 1 44%">'+WALLET_NAMES[k]+'</button>';}).join('')+
       '<button class="secondary" type="button" data-wal="none" style="flex:1 1 100%">من غير محفظة</button></div>';
     sheet('اختار المحفظة',h);
-    var b=document.getElementById('smBody');
-    Array.prototype.forEach.call(b.querySelectorAll('[data-wal]'),function(btn){
+    Array.prototype.forEach.call(document.getElementById('smBody').querySelectorAll('[data-wal]'),function(btn){
       btn.onclick=function(){ onPick(btn.getAttribute('data-wal')); };
     });
   }
 
+  function mkMove(w,date,amount,wal){
+    var src=srcOf(w);
+    var m={type:'expense',item:w.name,amount:num(amount),date:date,note:'التزام أسبوعي',weekly:w.id,source:src};
+    if(wal&&wal!=='none') m.wallet=wal;
+    if(src==='kom') m.charge='kom';
+    else if(src==='day'||src==='night'){ m.taxi=true; m.shift=src; m.charge=src; }
+    return m;
+  }
+
   function pay(w){
     if(!w) return;
-    var due=w.nextDate||today();
-    walletPick('دفعة «'+w.name+'» — '+fmt(w.amount)+' مستحقة '+dateAr(due),function(wal){
-      var m={type:'expense',item:w.name,amount:num(w.amount),date:due,note:'التزام أسبوعي',weekly:w.id};
-      if(wal!=='none') m.wallet=wal;
-      addMove(m);
-      w.nextDate=addDays(due,7);
+    var due=nextDue(w), src=srcOf(w), amt=amountAt(w,due);
+    var go=function(wal){
+      addMove(mkMove(w,due,amt,wal));
+      w.nextDate=nextDue(w);
       save(); paint(); closeSheet();
       setTimeout(function(){ details(w.id); },120);
-    });
+    };
+    if(src==='none'){ go('none'); return; }
+    walletPick('دفعة «'+w.name+'» — '+fmt(amt)+' مستحقة '+dateAr(due)+' · على '+SRC[src],go);
   }
 
   function details(id){
     var w=byId(id); if(!w) return;
-    var ps=sorted((db.moves||[]).filter(function(m){return m.weekly===id;}));
-    var tot=0; ps.forEach(function(m){ tot+=num(m.amount); });
-    var h='<div class="sumline"><span>المبلغ الأسبوعي</span><span>'+fmt(w.amount)+'</span></div>'+
-      '<div class="sumline"><span>المستحق الجاي</span><span>'+dateAr(w.nextDate)+'</span></div>'+
-      '<div class="sumline"><span>'+ps.length+' دفعة</span><span>'+fmt(tot)+'</span></div>';
-    if(ps.length){
-      h+='<table class="cols4"><thead><tr><th>التاريخ</th><th>الحركة</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>'+
-        ps.map(function(m){
-          return '<tr><td>'+dateAr(m.date)+'</td><td>دفعة أسبوعية</td><td>'+esc(w.name)+(m.wallet?' · '+(WALLET_NAMES[m.wallet]||''):' · من غير محفظة')+'</td><td>'+fmt(m.amount)+'</td></tr>';
-        }).join('')+'</tbody></table>';
-    } else h+='<div class="empty">مفيش دفعات مسجلة لسه</div>';
+    var paid=paidSet(w), sch=schedule(w), t=today();
+    var duePast=sch.filter(function(d){return !paid[d] && String(d)<=String(t);});
+    var paidN=Object.keys(paid).length, paidTot=0;
+    Object.keys(paid).forEach(function(d){ paidTot+=num(paid[d].amount); });
+    var h='<div class="sumline"><span>التحميل على</span><span>'+SRC[srcOf(w)]+'</span></div>'+
+      '<div class="sumline"><span>المبلغ الأسبوعي</span><span>'+fmt(w.amount)+'</span></div>'+
+      '<div class="sumline"><span>المستحق الآن</span><span>'+(duePast.length?dateAr(duePast[duePast.length-1]):'مفيش')+'</span></div>'+
+      '<div class="sumline"><span>'+paidN+' دفعة مدفوعة</span><span>'+fmt(paidTot)+'</span></div>';
+    var rows='';
+    sch.forEach(function(d){
+      var st, cls;
+      if(paid[d]){ st='مدفوع'; cls='ok'; }
+      else if(String(d)<=String(t)){ st='مستحق'; cls='due'; }
+      else { st='جاي'; cls='ok'; }
+      rows+='<tr><td>'+dateAr(d)+'</td><td><span class="wkbadge '+cls+'">'+st+'</span></td><td>'+
+        (paid[d]?((WALLET_NAMES[paid[d].wallet]||'من غير محفظة')):'—')+'</td><td>'+fmt(amountAt(w,d))+'</td></tr>';
+    });
+    h+='<table class="cols4"><thead><tr><th>الأسبوع</th><th>الحالة</th><th>المحفظة</th><th>المبلغ</th></tr></thead><tbody>'+rows+'</tbody></table>';
     sheet(w.name,h);
   }
 
@@ -2559,7 +2606,8 @@
       e.preventDefault();
       var d={}; Array.prototype.forEach.call(form.elements,function(el){ if(el.name) d[el.name]=el.value; });
       var name=String(d.name||'').trim(); if(!name) return;
-      db.weekly.push({id:uid(),name:name,amount:num(d.amount),weekday:num(d.weekday),nextDate:d.nextDate||today(),created:today()});
+      db.weekly.push({id:uid(),name:name,amount:num(d.amount),firstAmount:num(d.amount),weekday:num(d.weekday),
+        startDate:d.nextDate||today(),nextDate:d.nextDate||today(),source:d.source||'kom',created:today()});
       save(); form.reset(); form.elements.nextDate.value=today(); paint();
       alert('تم حفظ الالتزام');
     });
@@ -2590,20 +2638,23 @@
     try{ o=JSON.parse(decodeURIComponent(raw)); }catch(e){ try{ o=JSON.parse(raw); }catch(e2){ o=null; } }
     if(!o||!o.name) return;
     var amount=num(o.rule||o.amount), first=o.date||today(), firstAmt=num(o.amount||amount), wd=parseD(first).getDay();
+    var src=(o.source&&SRC[o.source])?o.source:'kom';
     var html='<div class="sumline"><span>الالتزام</span><span>'+esc(o.name)+'</span></div>'+
       '<div class="sumline"><span>المبلغ الأسبوعي</span><span>'+fmt(amount)+'</span></div>'+
       '<div class="sumline"><span>اليوم</span><span>'+WD[wd]+'</span></div>'+
       '<div class="sumline"><span>أول سطر</span><span>'+dateAr(first)+' — '+fmt(firstAmt)+'</span></div>'+
-      '<label style="display:block;margin-top:10px">المحفظة</label>'+
-      '<select id="wkSeedWal" class="walletSelect">'+Object.keys(WALLET_NAMES).map(function(k){return '<option value="'+k+'">'+WALLET_NAMES[k]+'</option>';}).join('')+'</select>'+
+      '<label style="display:block;margin-top:10px">التحميل على</label><select id="wkSeedSrc">'+srcOpts(src)+'</select>'+
+      '<label style="display:block;margin-top:10px">المحفظة</label><select id="wkSeedWal" class="walletSelect">'+Object.keys(WALLET_NAMES).map(function(k){return '<option value="'+k+'">'+WALLET_NAMES[k]+'</option>';}).join('')+'</select>'+
       '<div class="actions" style="margin-top:12px;display:flex;gap:8px"><button class="primary" id="wkSeedOk" type="button" style="flex:1">تطبيق</button><button class="secondary" id="wkSeedNo" type="button" style="flex:1">إلغاء</button></div>';
     sheet('إضافة التزام أسبوعي',html);
     document.getElementById('wkSeedOk').onclick=function(){
-      var walEl=document.getElementById('wkSeedWal');
-      var wal=walEl?walEl.value:'cash';
-      var w={id:uid(),name:String(o.name).trim(),amount:amount,weekday:wd,nextDate:addDays(first,7),created:today()};
+      var walEl=document.getElementById('wkSeedWal'), srcEl=document.getElementById('wkSeedSrc');
+      var wal=walEl?walEl.value:'cash', s2=srcEl?srcEl.value:src;
+      var w={id:uid(),name:String(o.name).trim(),amount:amount,firstAmount:firstAmt,weekday:wd,
+             startDate:first,nextDate:addDays(first,7),source:s2,created:today()};
       db.weekly.push(w);
-      addMove({type:'expense',item:w.name,amount:firstAmt,date:first,wallet:wal,note:'التزام أسبوعي',weekly:w.id});
+      addMove(mkMove(w,first,firstAmt,wal));
+      w.nextDate=nextDue(w);
       save(); paint(); closeSheet();
       try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){}
       setTimeout(function(){ details(w.id); },150);
