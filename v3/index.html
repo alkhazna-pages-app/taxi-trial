@@ -2126,7 +2126,7 @@
       }
       return false;
     });
-    if(kind==='kom') return a.filter(function(m){return m.type==='commission'||(m.type==='expense'&&!isTaxiExp(m));});
+    if(kind==='kom') return a.filter(function(m){return m.type==='commission'||(m.type==='expense'&&!isTaxiExp(m)&&!m.weekly);});
     if(kind==='day'||kind==='night') return a.filter(function(m){
       if(m.type==='income') return m.shift===kind||m.shift==='both';
       if(m.type==='expense'||m.type==='maintenance'){
@@ -2334,7 +2334,7 @@
 <script>
 /* ===== إضافات ٣٥: بصمة النسخة في الهيدر + زرار تحديث + تحديث ذاتي عند الفتح ===== */
 (function(){
-  var BUILD='v3.40', CACHENAME='taxi-v3-40';
+  var BUILD='v3.41', CACHENAME='taxi-v3-41';
   window.TAXI_BUILD=BUILD; window.TAXI_CACHE=CACHENAME;
 
   var st=document.createElement('style');
@@ -2435,6 +2435,189 @@
 
   paint();
   checkOnce();
+})();
+</script>
+<script>
+/* ===== إضافات ٣٦: الالتزامات الأسبوعية ===== */
+(function(){
+  if(!db.weekly) db.weekly=[];
+  var WD=['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'];
+  function isoDate(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  function parseD(s){ var p=String(s||'').split('-'); return new Date(+p[0],(+p[1]||1)-1,+p[2]||1); }
+  function addDays(s,n){ var d=parseD(s||today()); d.setDate(d.getDate()+n); return isoDate(d); }
+  function byId(id){ return (db.weekly||[]).filter(function(w){return w.id===id;})[0]; }
+
+  var style=document.createElement('style');
+  style.textContent='.wkbadge{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700}'+
+    '.wkbadge.due{background:#fdecea;color:#b3261e}'+'.wkbadge.ok{background:#e8f5e9;color:#1b5e20}'+
+    '#wkForm label{display:block;margin-top:8px}';
+  document.head.appendChild(style);
+
+  var led=document.getElementById('ledger');
+  if(led){
+    var card=document.createElement('div');
+    card.className='card no-print';
+    card.innerHTML='<h3>الالتزامات الأسبوعية</h3>'+
+      '<div class="muted">كل التزام ليه مبلغ وميعاد كل أسبوع. دوس «دفعت» بعد ما تدفع، ودوس على الالتزام تشوف دفعاته.</div>'+
+      '<div id="wkList"></div>'+
+      '<form id="wkForm" style="margin-top:12px">'+
+        '<label>الاسم</label><input name="name" required>'+
+        '<div class="row"><div><label>المبلغ الأسبوعي</label><input name="amount" type="number" min=".01" step=".01" required></div>'+
+        '<div><label>اليوم</label><select name="weekday">'+WD.map(function(n,i){return '<option value="'+i+'">'+n+'</option>';}).join('')+'</select></div></div>'+
+        '<label>أول ميعاد مستحق</label><input name="nextDate" type="date" required>'+
+        '<button class="primary full">حفظ الالتزام</button>'+
+      '</form>';
+    var anchor=null;
+    Array.prototype.forEach.call(led.querySelectorAll('.card'),function(c){
+      if(c.querySelector('[data-log]')&&!anchor) anchor=c;
+    });
+    if(anchor&&anchor.parentNode) anchor.parentNode.insertBefore(card,anchor.nextSibling);
+    else led.appendChild(card);
+  }
+
+  function paint(){
+    var el=document.getElementById('wkList'); if(!el) return;
+    if(!db.weekly.length){ el.innerHTML='<div class="empty">مفيش التزامات مسجلة</div>'; return; }
+    var t=today();
+    el.innerHTML=db.weekly.map(function(w){
+      var due=w.nextDate||t, isDue=String(due)<=String(t);
+      var n=(db.moves||[]).filter(function(m){return m.weekly===w.id;}).length;
+      return '<div class="item tapable" data-wk="'+w.id+'">'+
+        '<div class="itemtop"><span class="itemname">'+esc(w.name)+'</span><span class="amount">'+fmt(w.amount)+'</span></div>'+
+        '<div class="muted">'+WD[w.weekday||0]+' · المستحق: '+dateAr(due)+' '+(isDue?'<span class="wkbadge due">مستحق</span>':'<span class="wkbadge ok">جاي</span>')+'<br>دفعات: '+n+'</div>'+
+        '<div class="actions"><button class="small" type="button" data-pay="'+w.id+'">دفعت</button><button class="small danger" type="button" data-del="'+w.id+'">حذف</button></div>'+
+      '</div>';
+    }).join('');
+  }
+
+  function sheet(title,html){
+    var b=document.getElementById('smBody'), t=document.getElementById('smTitle');
+    if(!b||!t) return;
+    t.textContent=title; b.innerHTML=html;
+    document.getElementById('statModal').classList.add('on');
+  }
+  function closeSheet(){ var m=document.getElementById('statModal'); if(m) m.classList.remove('on'); }
+
+  function walletPick(title,onPick){
+    var h='<div class="muted">'+title+'</div><div class="pickrow" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">'+
+      Object.keys(WALLET_NAMES).map(function(k){return '<button class="secondary" type="button" data-wal="'+k+'" style="flex:1 1 44%">'+WALLET_NAMES[k]+'</button>';}).join('')+
+      '<button class="secondary" type="button" data-wal="none" style="flex:1 1 100%">من غير محفظة</button></div>';
+    sheet('اختار المحفظة',h);
+    var b=document.getElementById('smBody');
+    Array.prototype.forEach.call(b.querySelectorAll('[data-wal]'),function(btn){
+      btn.onclick=function(){ onPick(btn.getAttribute('data-wal')); };
+    });
+  }
+
+  function pay(w){
+    if(!w) return;
+    var due=w.nextDate||today();
+    walletPick('دفعة «'+w.name+'» — '+fmt(w.amount)+' مستحقة '+dateAr(due),function(wal){
+      var m={type:'expense',item:w.name,amount:num(w.amount),date:due,note:'التزام أسبوعي',weekly:w.id};
+      if(wal!=='none') m.wallet=wal;
+      addMove(m);
+      w.nextDate=addDays(due,7);
+      save(); paint(); closeSheet();
+      setTimeout(function(){ details(w.id); },120);
+    });
+  }
+
+  function details(id){
+    var w=byId(id); if(!w) return;
+    var ps=sorted((db.moves||[]).filter(function(m){return m.weekly===id;}));
+    var tot=0; ps.forEach(function(m){ tot+=num(m.amount); });
+    var h='<div class="sumline"><span>المبلغ الأسبوعي</span><span>'+fmt(w.amount)+'</span></div>'+
+      '<div class="sumline"><span>المستحق الجاي</span><span>'+dateAr(w.nextDate)+'</span></div>'+
+      '<div class="sumline"><span>'+ps.length+' دفعة</span><span>'+fmt(tot)+'</span></div>';
+    if(ps.length){
+      h+='<table class="cols4"><thead><tr><th>التاريخ</th><th>الحركة</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>'+
+        ps.map(function(m){
+          return '<tr><td>'+dateAr(m.date)+'</td><td>دفعة أسبوعية</td><td>'+esc(w.name)+(m.wallet?' · '+(WALLET_NAMES[m.wallet]||''):' · من غير محفظة')+'</td><td>'+fmt(m.amount)+'</td></tr>';
+        }).join('')+'</tbody></table>';
+    } else h+='<div class="empty">مفيش دفعات مسجلة لسه</div>';
+    sheet(w.name,h);
+  }
+
+  function payAll(){
+    var ps=sorted((db.moves||[]).filter(function(m){return m.weekly;}));
+    var tot=0; ps.forEach(function(m){ tot+=num(m.amount); });
+    var h='<div class="sumline"><span>'+ps.length+' دفعة</span><span>'+fmt(tot)+'</span></div>';
+    h+='<table class="cols4"><thead><tr><th>التاريخ</th><th>الحركة</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>'+
+      ps.map(function(m){
+        var w=byId(m.weekly);
+        return '<tr><td>'+dateAr(m.date)+'</td><td>دفعة أسبوعية</td><td>'+esc(w?w.name:(m.item||''))+'</td><td>'+fmt(m.amount)+'</td></tr>';
+      }).join('')+'</tbody></table>';
+    if(!ps.length) h='<div class="empty">مفيش دفعات مسجلة</div>';
+    sheet('سجل الالتزامات الأسبوعية',h);
+  }
+  window.__wkAll=payAll;
+
+  var form=document.getElementById('wkForm');
+  if(form){
+    form.elements.nextDate.value=today();
+    form.addEventListener('submit',function(e){
+      e.preventDefault();
+      var d={}; Array.prototype.forEach.call(form.elements,function(el){ if(el.name) d[el.name]=el.value; });
+      var name=String(d.name||'').trim(); if(!name) return;
+      db.weekly.push({id:uid(),name:name,amount:num(d.amount),weekday:num(d.weekday),nextDate:d.nextDate||today(),created:today()});
+      save(); form.reset(); form.elements.nextDate.value=today(); paint();
+      alert('تم حفظ الالتزام');
+    });
+  }
+
+  document.addEventListener('click',function(e){
+    var t=e.target;
+    if(!t||!t.getAttribute) return;
+    var payId=t.getAttribute('data-pay');
+    if(payId){ e.stopPropagation(); pay(byId(payId)); return; }
+    var delId=t.getAttribute('data-del');
+    if(delId){
+      e.stopPropagation();
+      var w=byId(delId);
+      if(w&&confirm('تحذف التزام «'+w.name+'»؟ الدفعات المسجلة هتفضل في السجل.')){
+        db.weekly=db.weekly.filter(function(x){return x.id!==delId;}); save(); paint();
+      }
+      return;
+    }
+    var row=t.closest?t.closest('[data-wk]'):null;
+    if(row) details(row.getAttribute('data-wk'));
+  });
+
+  function seed(){
+    var h=location.hash||'', i=h.indexOf('wk=');
+    if(i<0) return;
+    var raw=h.slice(i+3), o=null;
+    try{ o=JSON.parse(decodeURIComponent(raw)); }catch(e){ try{ o=JSON.parse(raw); }catch(e2){ o=null; } }
+    if(!o||!o.name) return;
+    var amount=num(o.rule||o.amount), first=o.date||today(), firstAmt=num(o.amount||amount), wd=parseD(first).getDay();
+    var html='<div class="sumline"><span>الالتزام</span><span>'+esc(o.name)+'</span></div>'+
+      '<div class="sumline"><span>المبلغ الأسبوعي</span><span>'+fmt(amount)+'</span></div>'+
+      '<div class="sumline"><span>اليوم</span><span>'+WD[wd]+'</span></div>'+
+      '<div class="sumline"><span>أول سطر</span><span>'+dateAr(first)+' — '+fmt(firstAmt)+'</span></div>'+
+      '<label style="display:block;margin-top:10px">المحفظة</label>'+
+      '<select id="wkSeedWal" class="walletSelect">'+Object.keys(WALLET_NAMES).map(function(k){return '<option value="'+k+'">'+WALLET_NAMES[k]+'</option>';}).join('')+'</select>'+
+      '<div class="actions" style="margin-top:12px;display:flex;gap:8px"><button class="primary" id="wkSeedOk" type="button" style="flex:1">تطبيق</button><button class="secondary" id="wkSeedNo" type="button" style="flex:1">إلغاء</button></div>';
+    sheet('إضافة التزام أسبوعي',html);
+    document.getElementById('wkSeedOk').onclick=function(){
+      var walEl=document.getElementById('wkSeedWal');
+      var wal=walEl?walEl.value:'cash';
+      var w={id:uid(),name:String(o.name).trim(),amount:amount,weekday:wd,nextDate:addDays(first,7),created:today()};
+      db.weekly.push(w);
+      addMove({type:'expense',item:w.name,amount:firstAmt,date:first,wallet:wal,note:'التزام أسبوعي',weekly:w.id});
+      save(); paint(); closeSheet();
+      try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){}
+      setTimeout(function(){ details(w.id); },150);
+    };
+    document.getElementById('wkSeedNo').onclick=function(){
+      closeSheet();
+      try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){}
+    };
+  }
+
+  var prevRender=window.render;
+  if(prevRender) window.render=function(){ prevRender(); paint(); };
+  paint();
+  seed();
 })();
 </script>
 </body></html>
