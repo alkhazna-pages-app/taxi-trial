@@ -2168,4 +2168,101 @@
   });
 })();
 
+</script><script>
+/* ===== إضافات ٢٣: قايمة البنود تفتح بالدوس + كل بند يتفتح بتفاصيله ===== */
+(function(){
+  var style=document.createElement('style');
+  style.textContent='.item.tapable{cursor:pointer;position:relative;padding-left:32px}'+
+    '.item.tapable::after{content:"‹";position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#8aa6b5;font-size:20px;line-height:1}'+
+    '.pickrow{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}'+
+    '.pickrow button{flex:1 1 44%}'+
+    '#expenseForm [name=item][readonly]{cursor:pointer;background:#f7fafc}'+
+    '.pickgroup{font-weight:700;color:#3c5c6e;margin:10px 0 2px;font-size:13px}';
+  document.head.appendChild(style);
+
+  var inp=document.querySelector('#expenseForm [name=item]');
+  function items(){
+    var g=[['مصاريف التاكسي',db.taxiItems||[]],['كمسيون علاء',db.komItems||[]],['مصاريف اليوم',db.dayItems||[]]];
+    return g.filter(function(x){return x[1]&&x[1].length;});
+  }
+  function lock(){ if(!inp) return; inp.setAttribute('readonly','readonly'); inp.setAttribute('inputmode','none'); }
+  function openPicker(){
+    var body=document.getElementById('smBody'), title=document.getElementById('smTitle');
+    if(!body||!title||!inp) return;
+    title.textContent='اختار البند';
+    var h='';
+    items().forEach(function(g){
+      h+='<div class="pickgroup">'+esc(g[0])+'</div><div class="pickrow">'+
+        g[1].map(function(x){return '<button class="secondary" type="button" data-pick="'+esc(x)+'">'+esc(x)+'</button>';}).join('')+'</div>';
+    });
+    if(!h) h='<div class="empty">مفيش بنود لسه — اكتب بند جديد</div>';
+    h+='<button class="primary full" id="pickNew" type="button" style="margin-top:6px">✏️ اكتب بند جديد</button>';
+    body.innerHTML=h;
+    document.getElementById('statModal').classList.add('on');
+    body.querySelectorAll('[data-pick]').forEach(function(b){
+      b.addEventListener('click',function(){
+        inp.value=b.getAttribute('data-pick');
+        document.getElementById('smClose').click();
+        var a=document.querySelector('#expenseForm [name=amount]'); if(a) a.focus();
+      });
+    });
+    var nb=document.getElementById('pickNew');
+    if(nb) nb.addEventListener('click',function(){
+      document.getElementById('smClose').click();
+      inp.removeAttribute('readonly'); inp.setAttribute('inputmode','text');
+      setTimeout(function(){ inp.focus(); },120);
+    });
+  }
+  if(inp){
+    lock();
+    inp.addEventListener('click',function(e){ e.preventDefault(); inp.blur(); openPicker(); });
+    inp.addEventListener('focus',function(){ inp.blur(); openPicker(); });
+    inp.addEventListener('blur',function(){ setTimeout(lock,50); });
+  }
+  window.__openItemPicker=openPicker;
+
+  function openItem(name){
+    var body=document.getElementById('smBody'), title=document.getElementById('smTitle');
+    if(!body||!title) return;
+    var rs=sorted(db.moves).filter(function(m){return (m.type==='expense'||m.type==='maintenance')&&m.item===name;});
+    var tot=0; rs.forEach(function(m){ tot+=num(m.amount); });
+    title.textContent='بند: '+name;
+    var head='<div class="sumline"><span>'+rs.length+' مرة</span><span>'+fmt(tot)+'</span></div>';
+    var tb='<table class="cols5"><thead><tr><th>التاريخ</th><th>الحركة</th><th>البيان</th><th>المحفظة</th><th>المبلغ</th></tr></thead><tbody>';
+    rs.forEach(function(m){
+      var where=m.shares?('مقسّم: نهار '+fmt(m.shares.day)+' · ليل '+fmt(m.shares.night)):(m.shift==='day'?'وردية نهار':m.shift==='night'?'وردية ليل':m.charge==='kom'?'كمسيون علاء':'—');
+      tb+='<tr><td>'+dateAr(m.date)+'</td><td>'+esc(where)+'</td><td>'+esc(m.note||'—')+'</td><td>'+esc(m.wallet?(WALLET_NAMES[m.wallet]||m.wallet):'—')+'</td><td>'+fmt(m.amount||0)+'</td></tr>';
+    });
+    tb+='</tbody></table>';
+    if(!rs.length) tb='<div class="empty">البند ده لسه ما استخدمتوش في أي حركة</div>';
+    body.innerHTML=head+tb;
+    document.getElementById('statModal').classList.add('on');
+  }
+  window.__openItem=openItem;
+
+  ['taxiItemsList','komItemsList','dayItemsList'].forEach(function(id){
+    var el=document.getElementById(id);
+    if(!el) return;
+    el.addEventListener('click',function(e){
+      var row=(e.target&&e.target.closest)?e.target.closest('.item'):null;
+      if(!row) return;
+      var n=row.querySelector('.itemname');
+      if(n&&n.textContent.trim()) openItem(n.textContent.trim());
+    });
+  });
+
+  ['renderTaxiItems','renderKomItems','renderDayItems'].forEach(function(fn){
+    var p=window[fn];
+    if(!p) return;
+    window[fn]=function(){
+      p();
+      ['taxiItemsList','komItemsList','dayItemsList'].forEach(function(id){
+        var el=document.getElementById(id); if(!el) return;
+        Array.prototype.forEach.call(el.querySelectorAll('.item'),function(r){ r.classList.add('tapable'); });
+      });
+    };
+  });
+  ['renderTaxiItems','renderKomItems','renderDayItems'].forEach(function(fn){ if(window[fn]) window[fn](); });
+})();
+
 </script></body></html>
