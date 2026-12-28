@@ -1606,4 +1606,106 @@
   };
 })();
 
+</script><script>
+/* ===== إضافات ١٧: منع تكرار الحركة + حذف أي حركة من السجل مع تراجع ===== */
+(function(){
+  /* ---------- ١) حارس التكرار ---------- */
+  var WINDOW_MS=120000;
+  var recent=[];
+  var GUARDED=['expense','income','commission','debt_new','debt_pay','debt_collect','transfer','maintenance'];
+  function sig(m){
+    return [m.type,m.person||m.item||m.from||'',Math.round(num(m.amount)*100),m.date||'',m.wallet||m.to||''].join('|');
+  }
+  var prevAdd=window.addMove;
+  if(prevAdd) window.addMove=function(m){
+    var now=Date.now(), k=sig(m);
+    recent=recent.filter(function(x){return now-x.t<WINDOW_MS;});
+    if(GUARDED.indexOf(m.type)>-1){
+      var hit=recent.filter(function(x){return x.k===k;})[0];
+      if(hit){
+        var secs=Math.round((now-hit.t)/1000);
+        alert('الحركة دي متسجلة خلاص قبل '+secs+' ثانية — مش هتتسجل تاني.\nلو هي حركة تانية بنفس المبلغ استنى دقيقتين أو غيّر المبلغ شوية.');
+        return;
+      }
+      recent.push({k:k,t:now});
+    }
+    return prevAdd(m);
+  };
+
+  /* ---------- ٢) حذف أي حركة من السجل + تراجع ---------- */
+  var th=document.querySelector('#ledgerTable thead tr');
+  if(th && th.children.length===5){
+    var extra=document.createElement('th');
+    extra.textContent='';
+    extra.style.cssText='width:1%';
+    th.appendChild(extra);
+  }
+
+  window.renderLedger=function(){
+    var a=sorted(db.moves);
+    var tb=document.querySelector('#ledgerTable tbody');
+    if(!tb) return;
+    tb.innerHTML=a.map(function(m){
+      var wal=m.wallet?(WALLET_NAMES[m.wallet]||m.wallet):(m.from&&m.to?(WALLET_NAMES[m.from]+' ← '+WALLET_NAMES[m.to]):'—');
+      return '<tr><td>'+dateAr(m.date)+'</td><td>'+esc(moveLabel(m))+'</td><td>'+esc(m.item||m.person||m.note||'—')+'</td><td>'+esc(wal)+'</td><td>'+fmt(m.amount||0)+'</td>'+
+        '<td style="width:1%;padding:6px 4px"><button class="small" data-del="'+m.id+'" type="button" aria-label="حذف">✕</button></td></tr>';
+    }).join('')||'<tr><td colspan="6">لا توجد حركات</td></tr>';
+    document.getElementById('ledgerStats').innerHTML=stat('إجمالي الداخل',fmt(moneyIn()),'green')+stat('إجمالي الخارج',fmt(moneyOut()),'red')+stat('الصافي',fmt(financialNet()));
+  };
+
+  var undo=null, undoTimer=null;
+  function bar(){
+    var b=document.getElementById('undoBar');
+    if(!b){
+      b=document.createElement('div');
+      b.id='undoBar'; b.className='card';
+      b.style.cssText='position:fixed;left:12px;right:12px;bottom:86px;z-index:40;display:none;align-items:center;justify-content:space-between;gap:10px;padding:12px;margin:0';
+      document.body.appendChild(b);
+    }
+    return b;
+  }
+  function showUndo(m){
+    var b=bar();
+    b.innerHTML='<span class="muted" style="margin:0">اتمسحت: <b>'+esc(m.item||m.person||moveLabel(m))+'</b> '+fmt(m.amount||0)+'</span>'+
+      '<button class="small" id="undoDelBtn" type="button">تراجع</button>';
+    b.style.display='flex';
+    document.getElementById('undoDelBtn').onclick=function(){ doUndo(); };
+    clearTimeout(undoTimer);
+    undoTimer=setTimeout(function(){ b.style.display='none'; undo=null; },15000);
+  }
+  function doUndo(){
+    if(!undo) return;
+    db.moves.splice(undo.i,0,undo.m);
+    undo=null;
+    save();
+    bar().style.display='none';
+    clearTimeout(undoTimer);
+  }
+  function deleteMove(id){
+    var i=-1;
+    for(var k=0;k<db.moves.length;k++){ if(db.moves[k].id===id){ i=k; break; } }
+    if(i<0) return;
+    var m=db.moves[i];
+    db.moves.splice(i,1);
+    undo={m:m,i:i};
+    save();
+    showUndo(m);
+  }
+  document.addEventListener('click',function(e){
+    var b=(e.target&&e.target.closest)?e.target.closest('[data-del]'):null;
+    if(!b) return;
+    e.preventDefault();
+    deleteMove(b.getAttribute('data-del'));
+  },true);
+
+  /* ---------- ٣) اسم الشخص في فورم الدين: فاضي مع تلميح ---------- */
+  var f=document.getElementById('debtForm');
+  if(f){
+    var p=f.querySelector('[name=person]');
+    if(p){ p.value=''; p.setAttribute('placeholder','اسم الشخص'); }
+  }
+
+  window.renderLedger();
+})();
+
 </script></body></html>
