@@ -1,6 +1,6 @@
 /* taxi-trial service worker — own cache name and scope; never touches khazna2.
    v5: network-first for the page and the manifest, so a new build always shows up. */
-var CACHE = 'taxi-v3-16';
+var CACHE = 'taxi-v3-17';
 var ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {
