@@ -2184,6 +2184,11 @@
   var inp=document.querySelector('#expenseForm [name=item]');
   function items(){
     var g=[['مصاريف التاكسي',db.taxiItems||[]],['كمسيون علاء',db.komItems||[]],['مصاريف اليوم',db.dayItems||[]]];
+    var known={};
+    g.forEach(function(x){ x[1].forEach(function(n){ known[n]=1; }); });
+    var mine=[];
+    (db.moves||[]).forEach(function(m){ if(m.item&&!known[m.item]&&mine.indexOf(m.item)<0){ mine.push(m.item); } });
+    if(mine.length) g.push(['بنودك اللي كتبتها',mine]);
     return g.filter(function(x){return x[1]&&x[1].length;});
   }
   function lock(){ if(!inp) return; inp.setAttribute('readonly','readonly'); inp.setAttribute('inputmode','none'); }
@@ -2222,6 +2227,25 @@
     else { inp.setAttribute('readonly','readonly'); inp.setAttribute('inputmode','none'); }
     if(back) back.style.display=v?'inline-block':'none';
   }
+  var prevAdd=window.addMove;
+  if(prevAdd) window.addMove=function(m){
+    try{
+      if(m&&m.type==='expense'&&m.item){
+        var name=String(m.item).trim();
+        if(name){
+          if(!db.taxiItems) db.taxiItems=[];
+          if(!db.komItems) db.komItems=[];
+          if(!db.dayItems) db.dayItems=[];
+          var known=(db.taxiItems.indexOf(name)>=0)||(db.komItems.indexOf(name)>=0)||(db.dayItems.indexOf(name)>=0);
+          if(!known){
+            if(m.charge==='kom') db.komItems.push(name); else db.taxiItems.push(name);
+          }
+        }
+      }
+    }catch(e){}
+    return prevAdd.apply(window,arguments);
+  };
+
   if(inp){
     back=document.createElement('button');
     back.type='button'; back.className='small'; back.id='itemBackToList';
