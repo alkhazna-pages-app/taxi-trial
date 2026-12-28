@@ -2093,10 +2093,15 @@
     if(m.type==='commission') return 'كمسيون علاء';
     if(m.type==='expense') return 'مصروف: '+(m.item||'');
     if(m.type==='maintenance') return 'صيانة: '+(m.item||'');
+    if(m.type==='debt_new') return 'دين جديد (بالأجل): '+(m.item||m.note||m.person||'');
     if(m.type==='shift_close') return 'إغلاق وردية';
     return (window.moveLabel?window.moveLabel(m):m.type);
   }
-  function wal(m){ if(m.wallet) return WALLET_NAMES[m.wallet]||m.wallet; return '—'; }
+  function wal(m){
+    if(m.wallet) return WALLET_NAMES[m.wallet]||m.wallet;
+    if(m.type==='debt_new') return 'بالأجل · '+(m.person||'دين');
+    return '—';
+  }
   function normName(x){ return String(x||'').replace(/\s+/g,' ').trim().replace(/^ال/,''); }
   function taxiNames(){ return (db.taxiItems||[]).map(normName); }
   function isTaxiExp(m){
@@ -2113,7 +2118,14 @@
   function rowsFor(kind){
     var a=sorted(db.moves);
     if(kind==='income') return a.filter(function(m){return m.type==='income';});
-    if(kind==='taxi') return a.filter(isTaxiExp);
+    if(kind==='taxi') return a.filter(function(m){
+      if(isTaxiExp(m)) return true;
+      if(m.type==='debt_new'){
+        var t=(m.item||'')+' '+(m.note||'');
+        if(/مرور|ضرائب|ترخيص|عداد|كارتة|كرتة/.test(t)) return true;
+      }
+      return false;
+    });
     if(kind==='kom') return a.filter(function(m){return m.type==='commission'||(m.type==='expense'&&!isTaxiExp(m));});
     if(kind==='day'||kind==='night') return a.filter(function(m){
       if(m.type==='income') return m.shift===kind||m.shift==='both';
@@ -2322,7 +2334,7 @@
 <script>
 /* ===== إضافات ٣٥: بصمة النسخة في الهيدر + زرار تحديث + تحديث ذاتي عند الفتح ===== */
 (function(){
-  var BUILD='v3.39', CACHENAME='taxi-v3-39';
+  var BUILD='v3.40', CACHENAME='taxi-v3-40';
   window.TAXI_BUILD=BUILD; window.TAXI_CACHE=CACHENAME;
 
   var st=document.createElement('style');
