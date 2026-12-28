@@ -1223,7 +1223,7 @@
     box.innerHTML=
       '<div class="switchline"><label for="chkDay">مصروف تاكسي — وردية نهار</label><input type="checkbox" id="chkDay"></div>'+
       '<div class="switchline"><label for="chkNight">مصروف تاكسي — وردية ليل</label><input type="checkbox" id="chkNight"></div>'+
-      '<div class="switchline"><label for="chkKom">من كمسيون علاء (مستقل — مش على أي وردية)</label><input type="checkbox" id="chkKom" checked></div>'+
+      '<div class="switchline"><label for="chkKom">من كمسيون علاء (مستقل — مش على أي وردية)</label><input type="checkbox" id="chkKom"></div>'+
       '<div id="splitWrap" class="hidden" style="margin-top:10px">'+
         '<div class="muted">المصروف على الوردتين: حدّد نصيب كل وردية — المجموع لازم يساوي المبلغ.</div>'+
         '<div class="row"><div><label>على وردية نهار</label><input id="splitDay" type="number" min="0" step=".01" inputmode="decimal" placeholder="0"></div>'+
@@ -1244,11 +1244,13 @@
       if(chkD.checked&&chkN.checked) return 'both';
       if(chkD.checked) return 'day';
       if(chkN.checked) return 'night';
-      return 'kom';
+      if(chkK.checked) return 'kom';
+      return '';
     }
     function hint(){
       var total=num(f.elements.amount.value), d=num(dEl.value), n=num(nEl.value), diff=Math.round((total-d-n)*100)/100;
       var m=mode();
+      if(m===''){ hintEl.innerHTML='اختار المصروف يتحسب على إيه: وردية نهار، وردية ليل، الوردتين، أو من كمسيون علاء.'; return; }
       if(m==='kom'){ hintEl.innerHTML='<b>كمسيون علاء</b> مستقل: مش على وردية ومش عليه عجز.'; return; }
       if(m==='day'){ hintEl.innerHTML='كله على <b>وردية نهار</b>: '+fmt(total); return; }
       if(m==='night'){ hintEl.innerHTML='كله على <b>وردية ليل</b>: '+fmt(total); return; }
@@ -1258,6 +1260,7 @@
     }
     function sync(){
       var m=mode();
+      var e0=document.getElementById('chargeErr'); if(e0&&m) e0.textContent='';
       wrap.classList.toggle('hidden',m!=='both');
       if(m==='both'&&!dEl.value&&!nEl.value){
         var t=num(f.elements.amount.value);
@@ -1270,7 +1273,6 @@
     chkN.addEventListener('change',function(){ if(chkN.checked) chkK.checked=false; sync(); });
     chkK.addEventListener('change',function(){
       if(chkK.checked){ chkD.checked=false; chkN.checked=false; dEl.value=''; nEl.value=''; }
-      else if(!chkD.checked&&!chkN.checked){ chkK.checked=true; }
       sync();
     });
     f.elements.amount.addEventListener('input',function(){
@@ -1295,6 +1297,14 @@
       var total=num(d.amount), m=mode(), day=num(dEl.value), night=num(nEl.value);
       if(total<=0) return alert('اكتب المبلغ');
       if(!d.item) return alert('اكتب اسم المصروف / البند');
+      var errEl=document.getElementById('chargeErr');
+      if(!m){
+        if(!errEl){ errEl=document.createElement('div'); errEl.id='chargeErr'; errEl.className='muted'; errEl.style.cssText='color:#d64b4b;margin-top:6px'; document.getElementById('chargeBox').appendChild(errEl); }
+        errEl.textContent='اختار المصروف يتحسب على إيه الأول — وردية نهار، وردية ليل، الوردتين، أو من كمسيون علاء.';
+        document.getElementById('chargeBox').scrollIntoView({block:'center'});
+        return;
+      }
+      if(errEl) errEl.textContent='';
       if(m==='both'){
         if(day<=0&&night<=0) return alert('حدّد نصيب وردية واحدة على الأقل');
         if(Math.abs(day+night-total)>0.01) return alert('مجموع الورديتين ('+fmt(day+night)+') مش مساوي للمبلغ ('+fmt(total)+')');
@@ -1306,7 +1316,7 @@
         addMove({type:'expense',item:d.item,amount:total,date:d.date,wallet:d.wallet,taxi:true,shift:m,charge:m,note:d.note||''});
       }
       f.reset(); f.elements.date.value=today();
-      chkD.checked=false; chkN.checked=false; chkK.checked=true; dEl.value=''; nEl.value=''; sync();
+      chkD.checked=false; chkN.checked=false; chkK.checked=false; dEl.value=''; nEl.value=''; sync();
       alert(m==='both'?('اتسجل المصروف مقسّم — نهار '+fmt(day)+' + ليل '+fmt(night)):'تم تسجيل المصروف');
     },true);
   }
@@ -1506,6 +1516,12 @@
     if(amount<=0) return alert('اكتب المبلغ');
     if(!person) return alert('اكتب اسم الشخص');
     if(!d.wallet) return alert('اختار المحفظة');
+    if(!d.kind){
+      var ke=document.getElementById('debtKindErr');
+      if(!ke){ ke=document.createElement('div'); ke.id='debtKindErr'; ke.className='muted'; ke.style.cssText='color:#d64b4b;margin-top:6px'; var ks=f.querySelector('[name=kind]'); ks.parentNode.insertBefore(ke, ks.nextSibling); }
+      ke.textContent='اختار نوع الدين الأول: عليّ (أنا مدين) أو ليّ (مستحق لي).';
+      return;
+    }
     addMove({type:'debt_new',kind:d.kind,person:person,amount:amount,wallet:d.wallet,date:d.date,note:d.note||''});
     if(window.__justBlocked && Date.now()-window.__justBlocked<1500){
       f.querySelector('[name=person]').value=person;
@@ -1791,6 +1807,77 @@
   };
 
   window.renderLedger(); window.renderDebts();
+})();
+
+</script><script>
+/* ===== إضافات ١٩: مفيش وجهة متحددة مسبقاً في أي فورم ===== */
+(function(){
+  function errAfter(anchor,id,msg){
+    var el=document.getElementById(id);
+    if(!el){
+      el=document.createElement('div'); el.id=id; el.className='muted';
+      el.style.cssText='color:#d64b4b;margin-top:6px';
+      anchor.parentNode.insertBefore(el, anchor.nextSibling);
+    }
+    el.textContent=msg;
+    return el;
+  }
+  function clear(id){ var el=document.getElementById(id); if(el) el.textContent=''; }
+
+  /* الإيراد: الوردية تبدأ من غير اختيار */
+  var inc=document.getElementById('incomeForm');
+  if(inc){
+    var sh=inc.querySelector('[name=shift]');
+    if(sh){
+      if(!sh.querySelector('option[value=""]')){
+        var ph=document.createElement('option'); ph.value=''; ph.textContent='اختار الوردية';
+        sh.insertBefore(ph, sh.firstChild);
+      }
+      sh.removeAttribute('required');
+      sh.value='';
+      sh.addEventListener('change',function(){ if(sh.value) clear('incShiftErr'); });
+    }
+  }
+
+  /* الدين: نوع الدين يبدأ من غير اختيار */
+  var debt=document.getElementById('debtForm');
+  if(debt){
+    var kind=debt.querySelector('[name=kind]');
+    if(kind){
+      if(!kind.querySelector('option[value=""]')){
+        var ph2=document.createElement('option'); ph2.value=''; ph2.textContent='اختار نوع الدين';
+        kind.insertBefore(ph2, kind.firstChild);
+      }
+      kind.value='';
+      kind.addEventListener('change',function(){ if(kind.value) clear('debtKindErr'); });
+    }
+  }
+
+  /* الأقساط والجمعية: النوع يبدأ من غير اختيار */
+  var pf=document.getElementById('planForm');
+  if(pf){
+    var ty=pf.querySelector('[name=type]');
+    if(ty){
+      if(!ty.querySelector('option[value=""]')){
+        var ph3=document.createElement('option'); ph3.value=''; ph3.textContent='اختار النوع';
+        ty.insertBefore(ph3, ty.firstChild);
+      }
+      ty.value='';
+      ty.addEventListener('change',function(){ if(ty.value) clear('planTypeErr'); });
+    }
+  }
+
+  document.addEventListener('submit',function(e){
+    var f=e.target; if(!f) return;
+    if(f.id==='incomeForm'){
+      var s=f.querySelector('[name=shift]');
+      if(s && !s.value){ e.preventDefault(); e.stopPropagation(); errAfter(s,'incShiftErr','اختار الوردية الأول: نهار ولا ليل.'); s.scrollIntoView({block:'center'}); return; }
+    }
+    if(f.id==='planForm'){
+      var t=f.querySelector('[name=type]');
+      if(t && !t.value){ e.preventDefault(); e.stopPropagation(); errAfter(t,'planTypeErr','اختار النوع الأول: قسط ولا جمعية.'); t.scrollIntoView({block:'center'}); return; }
+    }
+  },true);
 })();
 
 </script></body></html>
