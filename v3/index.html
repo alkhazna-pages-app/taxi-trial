@@ -1634,6 +1634,7 @@
   /* ---------- ١) حارس التكرار ---------- */
   var WINDOW_MS=120000;
   var recent=[];
+  window.__dupClear=function(){ recent=[]; };
   var GUARDED=['expense','income','commission','debt_new','debt_pay','debt_collect','transfer','maintenance'];
   function sig(m){
     return [m.type,m.zeroDay?'zero':'',m.shift||'',m.person||m.item||m.from||'',Math.round(num(m.amount)*100),m.date||'',m.wallet||m.to||''].join('|');
@@ -1706,6 +1707,7 @@
     if(!undo) return;
     db.moves.splice(undo.i,0,undo.m);
     undo=null;
+    if(window.__dupClear) window.__dupClear();
     save();
     bar().style.display='none';
     clearTimeout(undoTimer);
@@ -1716,6 +1718,7 @@
     if(i<0) return;
     var m=db.moves[i];
     db.moves.splice(i,1);
+    if(window.__dupClear) window.__dupClear();
     undo={m:m,i:i};
     save();
     showUndo(m);
@@ -1733,6 +1736,9 @@
     var p=f.querySelector('[name=person]');
     if(p){ p.value=''; p.setAttribute('placeholder','اسم الشخص'); }
   }
+
+  var prevReset=window.resetData;
+  if(prevReset) window.resetData=function(){ var r=prevReset.apply(window,arguments); if(window.__dupClear) window.__dupClear(); return r; };
 
   window.renderLedger();
 })();
@@ -1934,7 +1940,9 @@
     if(exists){ hint.innerHTML='<span class="negative">اليوم ده متسجل خلاص من غير دخل لنفس الوردية — موجود في قايمة أيام من غير دخل تحت.</span>'; return; }
     var mv={type:'income',amount:0,deducted:0,wallet:'none',date:d,note:nt.value||'',zeroDay:true,shift:s};
     if(s==='both') mv.shares={day:0,night:0};
+    var before=db.moves.length;
     addMove(mv);
+    if(db.moves.length===before){ hint.innerHTML=''; return; }
     hint.innerHTML='<span class="positive">اتسجل يوم من غير دخل — '+(s==='both'?'الوردتين مع بعض':(s==='day'?'وردية نهار':'وردية ليل'))+'</span>';
     nt.value=''; sh.value=''; dt.value=today();
     window.renderZeroDays();
