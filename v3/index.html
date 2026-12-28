@@ -1954,4 +1954,108 @@
   if(window.dmyScan) window.dmyScan();
 })();
 
+</script><script>
+/* ===== إضافات ٢١: دوس على أي رقم تشوف تفاصيله ===== */
+(function(){
+  var style=document.createElement('style');
+  style.textContent='#statModal{position:fixed;inset:0;background:rgba(16,44,60,.5);z-index:70;display:none;align-items:flex-end}'+
+    '#statModal.on{display:flex}'+
+    '#statModal .sheet{background:#fff;width:100%;max-height:86vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px 14px 20px;box-shadow:0 -8px 30px rgba(16,44,60,.25)}'+
+    '#statModal h3{margin:0;font-size:16px;color:#102c3c}'+
+    '#statModal .sumline{display:flex;justify-content:space-between;align-items:center;background:#f2f7fa;border:1px solid #e3ecf1;border-radius:10px;padding:10px 12px;margin:10px 0 12px;font-weight:700;color:#102c3c}'+
+    '.stat.tap{cursor:pointer;position:relative}'+
+    '.stat.tap::after{content:"التفاصيل";position:absolute;top:7px;left:9px;font-size:9px;color:#5d7f92;background:#eaf2f7;border-radius:8px;padding:1px 6px}'+
+    '#statModal table{width:100%;border-collapse:collapse;font-size:12px}'+
+    '#statModal th,#statModal td{padding:7px 5px;border-bottom:1px solid #eef3f6;text-align:right}'+
+    '#statModal th{background:#f2f7fa;color:#3c5c6e;font-weight:700}';
+  document.head.appendChild(style);
+
+  var modal=document.createElement('div');
+  modal.id='statModal';
+  modal.innerHTML='<div class="sheet"><div class="sectiontitle"><h3 id="smTitle"></h3><button class="small" id="smClose" type="button">إغلاق</button></div><div id="smBody"></div></div>';
+  document.body.appendChild(modal);
+  function close(){ modal.classList.remove('on'); }
+  modal.addEventListener('click',function(e){ if(e.target===modal) close(); });
+  document.getElementById('smClose').addEventListener('click',close);
+
+  function moveName(m){
+    if(m.zeroDay) return 'يوم من غير دخل — '+(m.shift==='both'?'الوردتين':(m.shift==='day'?'وردية نهار':m.shift==='night'?'وردية ليل':''));
+    if(m.type==='income') return 'إيراد '+(SHIFT_NAMES[m.shift]||'وردية');
+    if(m.type==='commission') return 'كمسيون علاء';
+    if(m.type==='expense') return 'مصروف: '+(m.item||'');
+    if(m.type==='maintenance') return 'صيانة: '+(m.item||'');
+    return (window.moveLabel?window.moveLabel(m):m.type);
+  }
+  function walName(m){
+    if(m.wallet) return WALLET_NAMES[m.wallet]||m.wallet;
+    if(m.from&&m.to) return (WALLET_NAMES[m.from]||m.from)+' ← '+(WALLET_NAMES[m.to]||m.to);
+    return '—';
+  }
+  var IN_T=['income','commission','debt_collect'], OUT_T=['expense','maintenance','debt_pay'];
+  function rowsFor(kind){
+    var a=sorted(db.moves);
+    if(kind==='home_in') return a.filter(function(m){return ['income','commission'].indexOf(m.type)>-1;});
+    if(kind==='home_out') return a.filter(function(m){return ['expense','maintenance'].indexOf(m.type)>-1;});
+    if(kind==='led_in') return a.filter(function(m){return IN_T.indexOf(m.type)>-1;});
+    if(kind==='led_out') return a.filter(function(m){return OUT_T.indexOf(m.type)>-1;});
+    if(kind==='net'||kind==='led_net') return a.filter(function(m){return IN_T.indexOf(m.type)>-1||OUT_T.indexOf(m.type)>-1;});
+    return [];
+  }
+  function open(title,kind){
+    var body=document.getElementById('smBody');
+    document.getElementById('smTitle').textContent=title;
+    if(kind==='wallets'){
+      var tot=0;
+      var html='<table><thead><tr><th>المحفظة</th><th>الرصيد</th></tr></thead><tbody>';
+      Object.keys(WALLET_NAMES).forEach(function(w){
+        var b=walletBalance(w); tot+=b;
+        html+='<tr><td>'+esc(WALLET_NAMES[w])+'</td><td>'+fmt(b)+'</td></tr>';
+      });
+      html+='</tbody></table>';
+      body.innerHTML='<div class="sumline"><span>إجمالي أرصدة المحافظ</span><span>'+fmt(tot)+'</span></div>'+html;
+    } else {
+      var rows=rowsFor(kind), sum=0;
+      var signed=(kind==='net'||kind==='led_net');
+      var h='<div class="sumline"><span>'+rows.length+' حركة</span><span>'+fmt(0)+'</span></div>';
+      var tb='<table><thead><tr><th>التاريخ</th><th>الحركة</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>';
+      rows.forEach(function(m){
+        var amt=num(m.amount), plus=IN_T.indexOf(m.type)>-1, out=OUT_T.indexOf(m.type)>-1;
+        var val=plus?amt:(out?-amt:0);
+        if(!signed) val=amt;
+        sum+=val;
+        tb+='<tr><td>'+dateAr(m.date)+'</td><td>'+esc(moveName(m))+'</td><td>'+esc(m.item||m.person||m.note||'—')+'</td><td'+(signed?' style="color:'+(plus?'#1b7f4d':'#b3261e')+'"':'')+'>'+fmt(val)+'</td></tr>';
+      });
+      tb+='</tbody></table>';
+      if(!rows.length) tb='<div class="empty">مفيش حركات في الحسبة دي</div>';
+      h=h.replace(fmt(0),fmt(sum));
+      body.innerHTML=h+tb;
+    }
+    modal.classList.add('on');
+  }
+  window.__statOpen=open;
+
+  function attach(){
+    var maps=[['homeStats',{'إجمالي الإيرادات':'home_in','إجمالي المصروفات':'home_out','الصافي المالي':'net','إجمالي أرصدة المحافظ':'wallets'}],
+              ['ledgerStats',{'إجمالي الداخل':'led_in','إجمالي الخارج':'led_out','الصافي':'led_net'}]];
+    maps.forEach(function(pair){
+      var host=document.getElementById(pair[0]); if(!host) return;
+      Array.prototype.forEach.call(host.querySelectorAll('.stat'),function(el){
+        var s=el.querySelector('small'); if(!s) return;
+        var t=(s.textContent||'').trim(), kind=pair[1][t];
+        if(!kind) return;
+        el.classList.add('tap');
+        el.setAttribute('role','button');
+        el.setAttribute('tabindex','0');
+        el.onclick=function(){ open(t,kind); };
+        el.onkeydown=function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); open(t,kind); } };
+      });
+    });
+  }
+  var prevRender=window.render;
+  if(prevRender) window.render=function(){ prevRender(); attach(); };
+  var prevLedger=window.renderLedger;
+  if(prevLedger) window.renderLedger=function(){ prevLedger(); attach(); };
+  attach();
+})();
+
 </script></body></html>
