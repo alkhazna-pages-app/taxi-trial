@@ -1651,7 +1651,7 @@
     var extra=document.createElement('th');
     extra.textContent='';
     extra.style.cssText='width:1%';
-    th.appendChild(extra);
+    th.insertBefore(extra, th.firstChild);
   }
 
   window.renderLedger=function(){
@@ -1660,8 +1660,8 @@
     if(!tb) return;
     tb.innerHTML=a.map(function(m){
       var wal=m.wallet?(WALLET_NAMES[m.wallet]||m.wallet):(m.from&&m.to?(WALLET_NAMES[m.from]+' ← '+WALLET_NAMES[m.to]):'—');
-      return '<tr><td>'+dateAr(m.date)+'</td><td>'+esc(moveLabel(m))+'</td><td>'+esc(m.item||m.person||m.note||'—')+'</td><td>'+esc(wal)+'</td><td>'+fmt(m.amount||0)+'</td>'+
-        '<td style="width:1%;padding:6px 4px"><button class="small" data-del="'+m.id+'" type="button" aria-label="حذف">✕</button></td></tr>';
+      return '<tr><td style="width:1%;padding:6px 4px"><button class="small" data-del="'+m.id+'" type="button" aria-label="حذف">✕</button></td>'+
+        '<td>'+dateAr(m.date)+'</td><td>'+esc(moveLabel(m))+'</td><td>'+esc(m.item||m.person||m.note||'—')+'</td><td>'+esc(wal)+'</td><td>'+fmt(m.amount||0)+'</td></tr>';
     }).join('')||'<tr><td colspan="6">لا توجد حركات</td></tr>';
     document.getElementById('ledgerStats').innerHTML=stat('إجمالي الداخل',fmt(moneyIn()),'green')+stat('إجمالي الخارج',fmt(moneyOut()),'red')+stat('الصافي',fmt(financialNet()));
   };
