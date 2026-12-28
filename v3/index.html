@@ -1636,7 +1636,7 @@
   var recent=[];
   var GUARDED=['expense','income','commission','debt_new','debt_pay','debt_collect','transfer','maintenance'];
   function sig(m){
-    return [m.type,m.person||m.item||m.from||'',Math.round(num(m.amount)*100),m.date||'',m.wallet||m.to||''].join('|');
+    return [m.type,m.zeroDay?'zero':'',m.shift||'',m.person||m.item||m.from||'',Math.round(num(m.amount)*100),m.date||'',m.wallet||m.to||''].join('|');
   }
   var prevAlert=window.alert;
   window.alert=function(msg){
@@ -1653,7 +1653,7 @@
       if(hit){
         var secs=Math.round((now-hit.t)/1000);
         window.__justBlocked=Date.now();
-        alert('الحركة دي متسجلة خلاص قبل '+secs+' ثانية — مش هتتسجل تاني.\nلو هي حركة تانية بنفس المبلغ استنى دقيقتين أو غيّر المبلغ شوية.');
+        alert('الحركة دي متسجلة خلاص بنفس التفاصيل — مش هتتسجل مرتين.\nهتلاقيها في السجل العام تحت نفس التاريخ.');
         return;
       }
       recent.push({k:k,t:now});
@@ -1930,8 +1930,8 @@
     var s=sh.value, hint=document.getElementById('zdHint');
     if(!s){ hint.innerHTML='<span class="negative">اختار الوردية الأول: نهار، ليل، ولا الاتنين.</span>'; return; }
     var d=dt.value||today();
-    var exists=db.moves.some(function(m){ return m.zeroDay && m.date===d && (m.shift===s || m.shift==='both' || s==='both'); });
-    if(exists){ hint.innerHTML='<span class="negative">اليوم ده متسجل خلاص من غير دخل لنفس الوردية.</span>'; return; }
+    var exists=db.moves.some(function(m){ return m.zeroDay && m.date===d && m.shift===s; });
+    if(exists){ hint.innerHTML='<span class="negative">اليوم ده متسجل خلاص من غير دخل لنفس الوردية — موجود في قايمة أيام من غير دخل تحت.</span>'; return; }
     var mv={type:'income',amount:0,deducted:0,wallet:'none',date:d,note:nt.value||'',zeroDay:true,shift:s};
     if(s==='both') mv.shares={day:0,night:0};
     addMove(mv);
