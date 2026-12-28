@@ -2058,4 +2058,113 @@
   attach();
 })();
 
+</script><script>
+/* ===== إضافات ٢٢: سجلات لوحدها (إيراد / مصروفات تاكسي / وردية نهار / وردية ليل / كمسيون علاء) ===== */
+(function(){
+  var led=document.getElementById('ledger');
+  if(!led) return;
+  var style=document.createElement('style');
+  style.textContent='.logbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}'+
+    '.logbtns button{flex:1 1 44%}'+
+    '@media print{body.printing-log header,body.printing-log nav.tabs,body.printing-log main>section{display:none!important}'+
+    'body.printing-log main>#statModal{display:block!important;position:static!important;background:none!important}'+
+    'body.printing-log #statModal .sheet{max-height:none!important;overflow:visible!important;box-shadow:none!important;padding:0!important;border-radius:0!important}'+
+    'body.printing-log #smClose,body.printing-log #logPrint{display:none!important}}';
+  document.head.appendChild(style);
+
+  var card=document.createElement('div');
+  card.className='card no-print';
+  card.innerHTML='<h3>سجلات لوحدها</h3>'+
+    '<div class="muted">كل سجل في شاشة لوحده — الأحدث فوق، وكل سطر جنبه تفاصيله.</div>'+
+    '<div class="logbtns">'+
+    '<button class="secondary" data-log="income" type="button">سجل الإيراد</button>'+
+    '<button class="secondary" data-log="taxi" type="button">سجل مصروفات التاكسي</button>'+
+    '<button class="secondary" data-log="day" type="button">سجل وردية النهار</button>'+
+    '<button class="secondary" data-log="night" type="button">سجل وردية الليل</button>'+
+    '<button class="secondary" data-log="kom" type="button">سجل كمسيون علاء</button>'+
+    '</div>';
+  var firstCard=led.querySelector('.card');
+  if(firstCard&&firstCard.parentNode) firstCard.parentNode.insertBefore(card,firstCard); else led.appendChild(card);
+
+  function name(m){
+    if(m.zeroDay) return 'يوم من غير دخل — '+(m.shift==='both'?'الوردتين':(m.shift==='day'?'وردية نهار':m.shift==='night'?'وردية ليل':''));
+    if(m.type==='income') return 'إيراد '+(SHIFT_NAMES[m.shift]||'وردية');
+    if(m.type==='commission') return 'كمسيون علاء';
+    if(m.type==='expense') return 'مصروف: '+(m.item||'');
+    if(m.type==='maintenance') return 'صيانة: '+(m.item||'');
+    if(m.type==='shift_close') return 'إغلاق وردية';
+    return (window.moveLabel?window.moveLabel(m):m.type);
+  }
+  function wal(m){ if(m.wallet) return WALLET_NAMES[m.wallet]||m.wallet; return '—'; }
+  function isTaxiExp(m){ return (m.type==='expense'||m.type==='maintenance')&&m.taxi; }
+
+  function rowsFor(kind){
+    var a=sorted(db.moves);
+    if(kind==='income') return a.filter(function(m){return m.type==='income';});
+    if(kind==='taxi') return a.filter(isTaxiExp);
+    if(kind==='kom') return a.filter(function(m){return m.type==='commission'||(m.type==='expense'&&!m.taxi);});
+    if(kind==='day'||kind==='night') return a.filter(function(m){
+      if(m.type==='income') return m.shift===kind||m.shift==='both';
+      if(m.type==='expense'||m.type==='maintenance'){
+        if(!m.taxi) return false;
+        if(m.shares) return num(m.shares[kind])>0;
+        return m.shift===kind;
+      }
+      if(m.type==='shift_close') return m.shift===kind;
+      return false;
+    });
+    return [];
+  }
+
+  function openLog(kind){
+    var titles={income:'سجل الإيراد',taxi:'سجل مصروفات التاكسي',day:'سجل وردية النهار',night:'سجل وردية الليل',kom:'سجل كمسيون علاء'};
+    var body=document.getElementById('smBody'), title=document.getElementById('smTitle');
+    if(!body||!title) return;
+    title.textContent=titles[kind]||'سجل';
+    var rs=rowsFor(kind), head='';
+    if(kind==='day'||kind==='night'){
+      var t=(window.shiftTotals?shiftTotals(kind):{income:0,expenses:0,deficit:0,net:0});
+      head='<div class="sumline"><span>إيراد الوردية</span><span>'+fmt(t.income)+'</span></div>'+
+           '<div class="sumline"><span>مصروف التاكسي</span><span>'+fmt(t.expenses)+'</span></div>'+
+           '<div class="sumline"><span>الصافي</span><span>'+fmt(t.income-t.expenses)+'</span></div>'+
+           '<div class="sumline"><span>العجز المرحّل</span><span>'+fmt(t.deficit)+'</span></div>';
+    } else if(kind==='kom'){
+      var inc=0,exp=0;
+      rs.forEach(function(m){ if(m.type==='commission') inc+=num(m.amount); else exp+=num(m.amount); });
+      head='<div class="sumline"><span>كمسيون علاء (داخل)</span><span>'+fmt(inc)+'</span></div>'+
+           '<div class="sumline"><span>مصروفاته</span><span>'+fmt(exp)+'</span></div>'+
+           '<div class="sumline"><span>الصافي</span><span>'+fmt(inc-exp)+'</span></div>';
+    } else {
+      var tot=0; rs.forEach(function(m){ tot+=num(m.amount); });
+      head='<div class="sumline"><span>'+rs.length+' حركة</span><span>'+fmt(tot)+'</span></div>';
+    }
+    var tb='<table><thead><tr><th>التاريخ</th><th>الحركة</th><th>البيان</th><th>المحفظة</th><th>المبلغ</th></tr></thead><tbody>';
+    rs.forEach(function(m){
+      var amt=num(m.amount);
+      var det=m.item||m.person||m.note||'—';
+      if((kind==='day'||kind==='night')&&m.shares){ amt=num(m.shares[kind]||0); det=det+' — نصيب الوردية من '+fmt(m.amount); }
+      if(m.type==='shift_close') det='متوقع '+fmt(m.expected)+' · موجود '+fmt(m.actual)+' · عجز '+fmt(m.shortfall);
+      tb+='<tr><td>'+dateAr(m.date)+'</td><td>'+esc(name(m))+'</td><td>'+esc(det)+'</td><td>'+esc(wal(m))+'</td><td>'+fmt(amt)+'</td></tr>';
+    });
+    tb+='</tbody></table>';
+    if(!rs.length) tb='<div class="empty">مفيش حركات مسجلة في السجل ده</div>';
+    body.innerHTML=head+tb+'<button class="secondary full no-print" id="logPrint" type="button" style="margin-top:12px">طباعة / PDF</button>';
+    document.getElementById('statModal').classList.add('on');
+    var pb=document.getElementById('logPrint');
+    if(pb) pb.onclick=function(){
+      document.body.classList.add('printing-log');
+      window.print();
+      setTimeout(function(){ document.body.classList.remove('printing-log'); },900);
+    };
+  }
+  window.__logOpen=openLog;
+
+  document.addEventListener('click',function(e){
+    var b=(e.target&&e.target.closest)?e.target.closest('[data-log]'):null;
+    if(!b) return;
+    e.preventDefault();
+    openLog(b.getAttribute('data-log'));
+  });
+})();
+
 </script></body></html>
