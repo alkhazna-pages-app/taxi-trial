@@ -1721,4 +1721,76 @@
   window.renderLedger();
 })();
 
+</script><script>
+/* ===== إضافات ١٨: تفاصيل الحركة تظهر تحت سطرها في السجل والديون والتقارير ===== */
+(function(){
+  function sub(text){
+    return '<div class="note-sub muted" style="font-weight:normal;margin-top:3px;font-size:11px">'+esc(text)+'</div>';
+  }
+
+  /* ---------- السجل العام ---------- */
+  window.renderLedger=function(){
+    var a=sorted(db.moves);
+    var tb=document.querySelector('#ledgerTable tbody');
+    if(!tb) return;
+    tb.innerHTML=a.map(function(m){
+      var wal=m.wallet?(WALLET_NAMES[m.wallet]||m.wallet):(m.from&&m.to?(WALLET_NAMES[m.from]+' ← '+WALLET_NAMES[m.to]):'—');
+      var main=m.item||m.person||'—';
+      return '<tr><td style="width:1%;padding:6px 4px"><button class="small" data-del="'+m.id+'" type="button" aria-label="حذف">✕</button></td>'+
+        '<td>'+dateAr(m.date)+'</td><td>'+esc(moveLabel(m))+'</td>'+
+        '<td>'+esc(main)+(m.note?sub(m.note):'')+'</td>'+
+        '<td>'+esc(wal)+'</td><td>'+fmt(m.amount||0)+'</td></tr>';
+    }).join('')||'<tr><td colspan="6">لا توجد حركات</td></tr>';
+    document.getElementById('ledgerStats').innerHTML=stat('إجمالي الداخل',fmt(moneyIn()),'green')+stat('إجمالي الخارج',fmt(moneyOut()),'red')+stat('الصافي',fmt(financialNet()));
+  };
+
+  /* ---------- أرصدة الديون ---------- */
+  function debtRows(){
+    var acc={};
+    db.moves.forEach(function(m){
+      if(!m.person) return;
+      var k=m.kind+'|'+m.person;
+      if(!acc[k]) acc[k]={kind:m.kind,person:m.person,total:0,paid:0,last:'',note:''};
+      if(m.type==='debt_new'){ acc[k].total+=num(m.amount); if((m.date||'')>=acc[k].last && m.note){ acc[k].note=m.note; acc[k].last=m.date||''; } }
+      if(m.type==='debt_pay'||m.type==='debt_collect') acc[k].paid+=num(m.amount);
+    });
+    return Object.keys(acc).map(function(k){return acc[k];})
+      .filter(function(x){return x.total-x.paid>0.00001;})
+      .sort(function(a,b){return a.person.localeCompare(b.person,'ar');});
+  }
+  window.renderDebts=function(){
+    var a=debtRows();
+    var owe=a.filter(function(x){return x.kind==='owe';}).reduce(function(s,x){return s+x.total-x.paid;},0);
+    var owed=a.filter(function(x){return x.kind==='owed';}).reduce(function(s,x){return s+x.total-x.paid;},0);
+    document.getElementById('debtStats').innerHTML=stat('إجمالي عليّ',fmt(owe),'red')+stat('إجمالي ليّ',fmt(owed),'green');
+    document.getElementById('debtList').innerHTML=a.map(function(x){
+      var rem=x.total-x.paid;
+      return '<div class="item"><div class="itemtop"><b>'+esc(x.person)+'</b><strong class="amount">'+fmt(rem)+'</strong></div>'+
+        '<div class="muted">'+(x.kind==='owe'?'عليّ — أنا مدين':'ليّ — مستحق لي')+
+        '<br>الإجمالي: '+fmt(x.total)+' · المدفوع: '+fmt(x.paid)+' · الباقي: '+fmt(rem)+
+        (x.note?'<br>التفاصيل: '+esc(x.note):'')+'</div>'+
+        '<div class="actions"><button class="small" onclick="repay(\''+esc(x.kind)+'\',\''+esc(x.person)+'\')">سداد جزئي / كامل</button></div></div>';
+    }).join('')||empty('لا توجد ديون مفتوحة');
+  };
+
+  /* ---------- حركات الشهر في التقارير ---------- */
+  var prevMonthly=window.renderMonthly;
+  if(prevMonthly) window.renderMonthly=function(){
+    var r=prevMonthly.apply(this,arguments);
+    try{
+      var month=document.getElementById('reportMonth').value||today().slice(0,7);
+      var a=sorted(db.moves.filter(function(m){return (m.date||'').startsWith(month);}));
+      var rows=document.querySelectorAll('#monthlyMovesTable tbody tr');
+      Array.prototype.forEach.call(rows,function(tr,i){
+        var m=a[i]; if(!m||!m.note) return;
+        var cell=tr.children[2]; if(!cell||cell.querySelector('.note-sub')) return;
+        cell.insertAdjacentHTML('beforeend', sub(m.note));
+      });
+    }catch(e){}
+    return r;
+  };
+
+  window.renderLedger(); window.renderDebts();
+})();
+
 </script></body></html>
