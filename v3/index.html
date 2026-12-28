@@ -1880,4 +1880,70 @@
   },true);
 })();
 
+</script><script>
+/* ===== إضافات ٢٠: يوم من غير دخل لكل وردية ===== */
+(function(){
+  var inc=document.getElementById('income');
+  if(!inc) return;
+  var form=document.getElementById('incomeForm');
+  var host=form?(form.closest('.card')||form):null;
+
+  var card=document.createElement('div'); card.className='card';
+  card.innerHTML='<h3>يوم من غير دخل</h3>'+
+    '<div class="muted">سجّل يوم مافيهوش دخل لوردية نهار أو ليل أو للاتنين — اليوم بيفضل ظاهر في السجل بتاريخه وتفاصيله.</div>'+
+    '<label>الوردية</label><select id="zdShift"><option value="">اختار الوردية</option><option value="day">وردية نهار</option><option value="night">وردية ليل</option><option value="both">الوردتين مع بعض</option></select>'+
+    '<label>التاريخ</label><input id="zdDate" type="date">'+
+    '<label>التفاصيل</label><textarea id="zdNote" placeholder="مثال: العربية كانت في الصيانة / مفيش شغل"></textarea>'+
+    '<button class="primary full" id="zdSave" type="button">تسجيل يوم من غير دخل</button>'+
+    '<div id="zdHint" class="muted" style="margin-top:8px"></div>'+
+    '<div class="sectiontitle" style="margin-top:14px"><h3>أيام من غير دخل</h3></div>'+
+    '<div id="zdList"></div>';
+  if(host&&host.parentNode) host.parentNode.insertBefore(card, host.nextSibling); else inc.appendChild(card);
+
+  var sh=document.getElementById('zdShift'), dt=document.getElementById('zdDate'), nt=document.getElementById('zdNote');
+  dt.value=today();
+
+  var prevLabel=window.moveLabel;
+  if(prevLabel) window.moveLabel=function(m){ return (m&&m.zeroDay)?'يوم من غير دخل':prevLabel(m); };
+
+  var prevList=window.listMove;
+  if(prevList) window.listMove=function(m){
+    var html=prevList(m);
+    if(m&&m.zeroDay){
+      var s=m.shift==='both'?'الوردتين':(m.shift==='day'?'وردية نهار':'وردية ليل');
+      html=html.replace(/إيراد [^<]*/,'يوم من غير دخل — '+s);
+    }
+    return html;
+  };
+
+  window.renderZeroDays=function(){
+    var el=document.getElementById('zdList'); if(!el) return;
+    var a=sorted(db.moves.filter(function(m){return m.zeroDay;})).slice().reverse();
+    el.innerHTML=a.map(function(m){
+      var s=m.shift==='both'?'الوردتين مع بعض':(m.shift==='day'?'وردية نهار':'وردية ليل');
+      return '<div class="item"><div class="itemtop"><b>'+dateAr(m.date)+'</b><span class="pill">'+s+'</span></div>'+
+        '<div class="muted">'+(m.note?esc(m.note):'بدون تفاصيل')+'</div></div>';
+    }).join('')||'<div class="empty">مفيش أيام مسجلة من غير دخل</div>';
+  };
+
+  document.getElementById('zdSave').addEventListener('click',function(){
+    var s=sh.value, hint=document.getElementById('zdHint');
+    if(!s){ hint.innerHTML='<span class="negative">اختار الوردية الأول: نهار، ليل، ولا الاتنين.</span>'; return; }
+    var d=dt.value||today();
+    var exists=db.moves.some(function(m){ return m.zeroDay && m.date===d && (m.shift===s || m.shift==='both' || s==='both'); });
+    if(exists){ hint.innerHTML='<span class="negative">اليوم ده متسجل خلاص من غير دخل لنفس الوردية.</span>'; return; }
+    var mv={type:'income',amount:0,deducted:0,wallet:'none',date:d,note:nt.value||'',zeroDay:true,shift:s};
+    if(s==='both') mv.shares={day:0,night:0};
+    addMove(mv);
+    hint.innerHTML='<span class="positive">اتسجل يوم من غير دخل — '+(s==='both'?'الوردتين مع بعض':(s==='day'?'وردية نهار':'وردية ليل'))+'</span>';
+    nt.value=''; sh.value=''; dt.value=today();
+    window.renderZeroDays();
+  });
+
+  var prevRender=window.render;
+  window.render=function(){ prevRender(); window.renderZeroDays(); };
+  window.renderZeroDays();
+  if(window.dmyScan) window.dmyScan();
+})();
+
 </script></body></html>
