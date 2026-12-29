@@ -1,0 +1,27 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102c3c"><title>حسابات التاكسي</title>
+<style>html,body{margin:0;height:100%}body{font-family:system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;background:#102c3c;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center}
+.box{padding:24px}.box h1{font-size:20px;margin:0 0 10px}.box p{margin:6px 0;color:#bcd6e2;font-size:14px}.box a{color:#8fd3f4}</style>
+</head><body>
+<div class="box"><h1>🚕 حسابات التاكسي</h1><p>بيفتح أحدث نسخة…</p>
+<p id="fb" style="display:none"><a id="fbl" href="/taxi-trial/v6/">دوس هنا لو مافتحش لوحده</a></p></div>
+<script>
+(function(){
+  var ROOT='/taxi-trial/', MIN=4, MAX=60, jobs=[];
+  function probe(n){
+    return fetch(ROOT+'v'+n+'/index.html',{method:'HEAD',cache:'no-store'})
+      .then(function(r){ return r && r.ok ? n : 0; })
+      .catch(function(){ return 0; });
+  }
+  for(var n=MIN;n<=MAX;n++) jobs.push(probe(n));
+  Promise.all(jobs).then(function(res){
+    var best=0; res.forEach(function(n){ if(n>best) best=n; });
+    var b=best||6, target=ROOT+'v'+b+'/'+(location.hash||'');
+    var fb=document.getElementById('fbl'); if(fb) fb.setAttribute('href',ROOT+'v'+b+'/');
+    location.replace(target);
+  }).catch(function(){ location.replace(ROOT+'v6/'+(location.hash||'')); });
+  setTimeout(function(){ var e=document.getElementById('fb'); if(e) e.style.display='block'; },3500);
+})();
+</script>
+</body></html>
