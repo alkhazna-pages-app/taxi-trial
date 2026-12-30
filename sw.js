@@ -1,13 +1,23 @@
 /* taxi-trial service worker — own cache name and scope; never touches khazna2.
-   v5: network-first for the page and the manifest, so a new build always shows up. */
-var CACHE = 'taxi-trial-v5';
-var ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+   v6: precaches latest.html AND the build folder it points at, so his link opens
+   offline on the current build and never falls back to an old one. */
+var CACHE = 'taxi-trial-v6';
+var ASSETS = ['./latest.html', './manifest-app.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
     return Promise.all(ASSETS.map(function (u) {
       return c.add(new Request(u, { cache: 'reload' })).catch(function () {});
-    }));
+    })).then(function () {
+      /* كمّل كاش فولدر البيلد اللي latest.html بيشاور عليه */
+      return fetch('./latest.html', { cache: 'reload' }).then(function (r) { return r.text(); }).then(function (t) {
+        var m = t.match(/\/taxi-trial\/(v[0-9]+)\//);
+        if (!m) return;
+        return Promise.all(['/taxi-trial/' + m[1] + '/', '/taxi-trial/' + m[1] + '/index.html'].map(function (u) {
+          return c.add(new Request(u, { cache: 'reload' })).catch(function () {});
+        }));
+      }).catch(function () {});
+    });
   }).then(function () { return self.skipWaiting(); }));
 });
 
@@ -24,7 +34,7 @@ self.addEventListener('fetch', function (e) {
   var url = new URL(e.request.url);
   if (url.origin !== location.origin) return;
 
-  var fresh = e.request.mode === 'navigate' || url.pathname.indexOf('/taxi-trial/manifest.webmanifest') === 0;
+  var fresh = e.request.mode === 'navigate' || url.pathname.indexOf('/taxi-trial/manifest') === 0;
   if (fresh) {
     e.respondWith(
       fetch(e.request, { cache: 'no-store' }).then(function (res) {
@@ -34,7 +44,10 @@ self.addEventListener('fetch', function (e) {
         }
         return res;
       }).catch(function () {
-        return caches.match(e.request).then(function (hit) { return hit || caches.match('./index.html'); });
+        return caches.match(e.request).then(function (hit) {
+          if (hit) return hit;
+          return caches.match('./latest.html').then(function (h2) { return h2 || caches.match('./index.html'); });
+        });
       })
     );
     return;
@@ -47,7 +60,7 @@ self.addEventListener('fetch', function (e) {
         var copy = res.clone();
         caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
         return res;
-      }).catch(function () { return caches.match('./index.html'); });
+      }).catch(function () { return caches.match('./latest.html'); });
     })
   );
 });
