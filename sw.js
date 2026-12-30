@@ -1,23 +1,23 @@
 /* taxi-trial service worker — own cache name and scope; never touches khazna2.
-   v6: precaches latest.html AND the build folder it points at, so his link opens
-   offline on the current build and never falls back to an old one. */
-var CACHE = 'taxi-trial-v6';
-var ASSETS = ['./latest.html', './manifest-app.webmanifest', './icon-192.png', './icon-512.png'];
+   v7: the offline copy is built from what he actually received. Every page he opens
+   online is cached, and when he opens latest.html we also cache the build folder it
+   points at — so offline opens the SAME build, never an older one. */
+var CACHE = 'taxi-trial-v7';
+var ASSETS = ['./manifest-app.webmanifest', './icon-192.png', './icon-512.png'];
+
+function cacheBuild(c, text) {
+  var m = text && text.match(/\/taxi-trial\/(v[0-9]+)\//);
+  if (!m) return Promise.resolve();
+  return Promise.all(['/taxi-trial/' + m[1] + '/', '/taxi-trial/' + m[1] + '/index.html'].map(function (u) {
+    return c.add(new Request(u, { cache: 'reload' })).catch(function () {});
+  }));
+}
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
     return Promise.all(ASSETS.map(function (u) {
       return c.add(new Request(u, { cache: 'reload' })).catch(function () {});
-    })).then(function () {
-      /* كمّل كاش فولدر البيلد اللي latest.html بيشاور عليه */
-      return fetch('./latest.html', { cache: 'reload' }).then(function (r) { return r.text(); }).then(function (t) {
-        var m = t.match(/\/taxi-trial\/(v[0-9]+)\//);
-        if (!m) return;
-        return Promise.all(['/taxi-trial/' + m[1] + '/', '/taxi-trial/' + m[1] + '/index.html'].map(function (u) {
-          return c.add(new Request(u, { cache: 'reload' })).catch(function () {});
-        }));
-      }).catch(function () {});
-    });
+    }));
   }).then(function () { return self.skipWaiting(); }));
 });
 
@@ -40,7 +40,12 @@ self.addEventListener('fetch', function (e) {
       fetch(e.request, { cache: 'no-store' }).then(function (res) {
         if (res && res.ok) {
           var copy = res.clone();
-          caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
+          caches.open(CACHE).then(function (c) {
+            c.put(e.request, copy);
+            if (url.pathname.indexOf('/taxi-trial/latest.html') === 0) {
+              res.clone().text().then(function (t) { return cacheBuild(c, t); }).catch(function () {});
+            }
+          });
         }
         return res;
       }).catch(function () {
