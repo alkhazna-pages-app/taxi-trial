@@ -1,0 +1,18 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102c3c"><title>حسابات التاكسي</title>
+<link rel="manifest" href="/taxi-trial/v26/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/taxi-trial/icon-192.png">
+<style>html,body{margin:0;height:100%}body{font-family:system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;background:#102c3c;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center}
+.box{padding:24px}.box h1{font-size:20px;margin:0 0 10px}.box p{margin:6px 0;color:#bcd6e2;font-size:14px}.box a{color:#8fd3f4}</style>
+</head><body>
+<div class="box"><h1>🚕 حسابات التاكسي</h1><p id="msg">لحظة…</p>
+<p id="fb" style="display:none"><a id="fbl" href="/taxi-trial/v36/">دوس هنا لو مافتحش لوحده</a></p></div>
+<script>
+(function(){
+  var V='/taxi-trial/v36/', h=location.hash||'';
+  try{ location.replace(V+h); }catch(e){ location.href=V+h; }
+  setTimeout(function(){ var e=document.getElementById('fb'); if(e) e.style.display='block'; },2500);
+})();
+</script>
+</body></html>
