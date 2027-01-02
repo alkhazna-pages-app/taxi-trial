@@ -1808,9 +1808,13 @@ function openLog(kind){
   var titles={income:'سجل الإيراد',taxi:'سجل مصروفات التاكسي',day:'سجل وردية النهار',night:'سجل وردية الليل',kom:'سجل كمسيون علاء',weekly:'سجل الالتزامات الأسبوعية'};
   var rs=rowsFor(kind), head='', monFilter=null;
   if(kind==='day'||kind==='night') rs=rs.filter(function(e){ return monthKeyOf(e.date)===shiftMonthFor(kind); });
+  var zeroHidden=0;
   if(kind==='taxi'||kind==='income'||kind==='kom'){
     monFilter=logMonthFor(kind);
     rs=rs.filter(function(e){ return monthKeyOf(e.date)===monFilter; });
+    var _b=rs.length;
+    rs=rs.filter(function(e){ return Math.abs(num(e.amount))>=0.005; });
+    zeroHidden=_b-rs.length;
   }
   if(kind==='day'||kind==='night'){
     var mon=shiftMonthFor(kind);
@@ -1859,7 +1863,8 @@ function openLog(kind){
   } else {
     var tot=0; rs.forEach(function(e){ tot+=num(e.amount); });
     var msel=monFilter?('<div class="sumline"><span>شهر السجل</span><span><input type="month" value="'+monFilter+'" onchange="setLogMonth(\''+kind+'\',this.value)" style="font-family:inherit;padding:4px 6px;border-radius:8px;border:1px solid #cfd8dc;background:#fff"></span></div>'):'';
-    head=msel+'<div class="sumline"><span>'+rs.length+' حركة — '+monthAr(monFilter||'')+'</span><span>'+fmt(tot)+'</span></div>';
+    head=msel+'<div class="sumline"><span>'+rs.length+' حركة — '+monthAr(monFilter||'')+'</span><span>'+fmt(tot)+'</span></div>'+
+      (zeroHidden?'<div class="muted" style="margin:2px 0 6px">'+zeroHidden+' صف بصفر مش متعرض — مبلغه صفر فمش بيغيّر أي إجمالي</div>':'');
   }
   var body;
   if((kind==='day'||kind==='night') && rs.length){
