@@ -1929,7 +1929,7 @@ function openLog(kind){
     body='<div class="print-area tablewrap"><table class="cols4" id="shiftLogTable"><thead><tr><th>التاريخ</th><th>البيان</th>'+
       '<th style="text-align:left">المبلغ كامل</th><th style="text-align:left">نصيب '+SHIFT_NAMES[kind]+'</th></tr></thead><tbody>'+
       (bodyRows||'<tr><td colspan="4">مفيش حركات على الوردية في '+monthAr(mon)+'</td></tr>')+'</tbody>'+
-      '<tfoot><tr><td>الإجمالي ('+monthRows.length+' حركة)</td><td>المصروف: كامل '+fmt(totFull)+' · نصيب '+fmt(totShare)+'</td>'+
+      '<tfoot><tr><td><b>الإجمالي</b></td><td>'+monthRows.length+' حركة</td>'+
       '<td style="text-align:left;white-space:nowrap" dir="ltr"><b>'+fmt(totFull)+'</b></td><td style="text-align:left;white-space:nowrap" dir="ltr"><b>'+fmt(totShare)+'</b></td></tr></tfoot></table></div>'+
       '<div class="muted" style="margin-top:6px">الصافي = إيراد الشهر − نصيب مصروفه. العجز رقم واحد لكل الفترات ومش مربوط بالشهر.</div>'+
       deficitTableHtml(kind)+
