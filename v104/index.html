@@ -1507,7 +1507,8 @@ function renderCloseMonth(month){
 function renderMonthly(){
   var el=document.getElementById('reportMonth');
   var month=(el&&el.value)||today().slice(0,7);
-  var a=sortedE(entries().filter(function(e){return String(e.date||'').startsWith(month);}));
+  /* شاشة الشهر للتاكسي بس — كمسيون علاء في سجله وكارته لوحده */
+  var a=sortedE(entries().filter(function(e){ return String(e.date||'').startsWith(month) && (taxiIncomeRow(e)||taxiExpenseRow(e)); }));
   var inc=0,out=0;
   a.forEach(function(e){ if(flowIn(e)) inc+=num(e.amount); if(flowOut(e)) out+=num(e.amount); });
   if(!document.getElementById('closeMonthCards')){
@@ -1864,11 +1865,14 @@ function openLog(kind){
       }).join('')+'</tbody><tfoot><tr><td colspan="3"><b>الإجمالي</b></td><td><b>'+fmt(rs.reduce(function(s,e){return s+num(e.amount);},0))+'</b></td><td class="no-print"></td></tr></tfoot></table>'+
       '<div class="muted" style="margin-top:8px">لو فيه دفعة متكررة بالغلط، دوس ✕ على الزيادة. المبلغ بيرجع للمحفظة والأسبوع بيرجع مستحق لو مفيش دفعة تانية.</div>';
   } else if(!body){
-    body=rs.length?('<div class="print-area tablewrap"><table class="cols4"><thead><tr><th>التاريخ</th><th>الحركة</th><th>البيان</th><th style="text-align:left">المبلغ</th><th class="no-print"></th></tr></thead><tbody>'+
+    body=rs.length?('<div class="print-area tablewrap"><table class="cols4"><thead><tr><th>التاريخ</th><th>البيان</th><th style="text-align:left">المبلغ</th></tr></thead><tbody>'+
       rs.map(function(e){
-        return '<tr class="tapable" data-entry="'+e.id+'"><td>'+dateAr(e.date)+'</td><td>'+esc(entryName(e))+'</td><td>'+esc(rowDetail(e))+'</td><td style="text-align:left;white-space:nowrap">'+fmt(e.amount)+'</td>'+
-          '<td class="no-print"><button class="small no-print" type="button" title="تحديث المبلغ" onclick="event.stopPropagation();entrySheet(\''+e.id+'\')">✎</button></td></tr>';
-      }).join('')+'</tbody><tfoot><tr><td colspan="3"><b>الإجمالي ('+rs.length+' حركة)</b></td><td style="text-align:left"><b>'+fmt(rs.reduce(function(s,e){return s+num(e.amount);},0))+'</b></td><td class="no-print"></td></tr></tfoot></table></div>'):'<div class="empty">مفيش حركات مسجلة في السجل ده</div>';
+        var det=rowDetail(e); if(det===entryName(e)) det='';
+        return '<tr class="tapable" data-entry="'+e.id+'"><td>'+dateAr(e.date)+'</td>'+
+          '<td>'+esc(entryName(e))+(det?'<div class="muted" style="font-size:11px">'+esc(det)+'</div>':'')+
+          '<button class="small no-print" type="button" title="تحديث المبلغ" style="margin-inline-start:6px" onclick="event.stopPropagation();entrySheet(\''+e.id+'\')">✎</button></td>'+
+          '<td style="text-align:left;white-space:nowrap">'+fmt(e.amount)+'</td></tr>';
+      }).join('')+'</tbody><tfoot><tr><td colspan="2"><b>الإجمالي ('+rs.length+' حركة)</b></td><td style="text-align:left"><b>'+fmt(rs.reduce(function(s,e){return s+num(e.amount);},0))+'</b></td></tr></tfoot></table></div>'):'<div class="empty">مفيش حركات مسجلة في السجل ده</div>';
   }
   var printBtn=(['day','night','income','taxi','kom','weekly'].indexOf(kind)>-1)?
     '<button class="secondary full" type="button" style="margin-top:8px" onclick="printSection(\''+(kind==='taxi'?'expenses':kind)+'\')">طباعة / PDF</button>':'';
